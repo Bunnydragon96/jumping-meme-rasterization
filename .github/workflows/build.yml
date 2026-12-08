@@ -1,0 +1,62 @@
+# Compila y prueba Brinco en Windows 11 (MSVC), macOS y Linux en cada push.
+# En Windows, ademas, publica brinco.exe como artefacto descargable.
+name: Compilacion multiplataforma
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias de SDL2 (solo Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libwayland-dev libxkbcommon-dev libegl1-mesa-dev
+
+      - name: Configurar
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar
+        run: cmake --build build --config Release --parallel
+
+      - name: Ubicar el ejecutable
+        id: exe
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then echo "path=build/Release/brinco.exe" >> "$GITHUB_OUTPUT";
+          else echo "path=build/brinco" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Ayuda
+        shell: bash
+        run: ${{ steps.exe.outputs.path }} --help
+
+      - name: Benchmark (sin ventana)
+        shell: bash
+        run: ${{ steps.exe.outputs.path }} --benchmark --runs 1 --csv benchmark.csv
+
+      - name: Exportar 2 segundos de cuadros
+        shell: bash
+        run: |
+          ${{ steps.exe.outputs.path }} --export cuadros --from 4 --to 6
+          ls cuadros | wc -l
+
+      - name: Publicar brinco.exe
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: brinco-windows-x64
+          path: build/Release/brinco.exe
+
+      - name: Publicar resultados del benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-${{ matrix.os }}
+          path: benchmark.csv
