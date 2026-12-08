@@ -48,6 +48,20 @@ jobs:
           ${{ steps.exe.outputs.path }} --export cuadros --from 4 --to 6
           ls cuadros | wc -l
 
+      - name: Verificar que brinco.exe no necesita DLL de Visual C++
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          pip install pefile
+          python - <<'PY'
+          import pefile, sys
+          pe = pefile.PE("build/Release/brinco.exe")
+          dlls = sorted(e.dll.decode().lower() for e in pe.DIRECTORY_ENTRY_IMPORT)
+          print("DLL importadas:", ", ".join(dlls))
+          bad = [d for d in dlls if d.startswith(("vcruntime", "msvcp", "ucrtbase", "api-ms-win-crt", "sdl2"))]
+          sys.exit("Depende de: " + ", ".join(bad) if bad else 0)
+          PY
+
       - name: Publicar brinco.exe
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4

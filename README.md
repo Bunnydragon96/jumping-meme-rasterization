@@ -25,7 +25,9 @@ cmake --build build
 ./build/brinco
 ```
 
-Windows 11 (PowerShell, con Visual Studio 2022):
+Windows 11, sin compilar: en GitHub abra la pestaña **Actions**, entre a la última ejecución de "Compilacion multiplataforma" que terminó bien y descargue el artefacto `brinco-windows-x64`. Descomprímalo y haga doble clic en `brinco.exe`. No necesita instalar nada más.
+
+Windows 11, compilando (PowerShell, con Visual Studio 2022):
 
 ```powershell
 cmake -S . -B build
@@ -100,3 +102,4 @@ Este proyecto no incluye modelos, texturas, imágenes, audio ni código de terce
 2. [Manual del administrador](docs/MANUAL_ADMINISTRADOR.md)
 3. [Arquitectura y técnicas](docs/ARQUITECTURA.md)
 4. [Perfil de rendimiento y paralelismo](docs/RENDIMIENTO.md)
+5. [Manual del desarrollador](docs/MANUAL_DESARROLLADOR.md): objetos de la escena, cómo se arma la escena, luz, sombras, reflejos y optimizaciones, con el porqué de cada decisión

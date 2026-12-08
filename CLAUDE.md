@@ -20,6 +20,8 @@ Brinco: animación 3D de 21 s dibujada por un rasterizador por software propio e
 | Johnel | Sin riesgo de derechos de autor | Cumplido (todo procedural y original; solo SDL2, licencia zlib) |
 | Johnel | Programa y video limitados a 30 FPS | Cumplido (`Engine::kTargetFps`) |
 | Johnel | Documentación, manual del usuario y manual del administrador | Cumplido (`docs/`) |
+| Johnel | Manual del desarrollador: objetos, armado de la escena, rendimiento, luz, sombras, reflejos y por qué | Cumplido (`docs/MANUAL_DESARROLLADOR.md`) |
+| Johnel | Que corra en su laptop Windows | Compila en MSVC por CI; `brinco.exe` con runtime estático se descarga de Actions |
 | Johnel | Proyecto organizado y fácil de navegar | Cumplido (ver README) |
 
 ## Estado actual (2026-11-10)
@@ -29,7 +31,7 @@ Versión 1.0 completa y funcional. Compila sin advertencias con GCC 13 y Clang 1
 ## Pendientes
 
 - [ ] Compilar y ejecutar en la Mac de entrega y anotar el resultado en `docs/MANUAL_ADMINISTRADOR.md`, sección 12.
-- [ ] Compilar y ejecutar en Windows 11 (Visual Studio 2022) y anotar el resultado en la misma tabla.
+- [x] Compilar en Windows con MSVC (GitHub Actions, 2026-12-08). Falta abrir la ventana en la laptop Windows 11 de Johnel.
 - [ ] Ejecutar `brinco --benchmark --runs 3` en el equipo de entrega y reemplazar las tablas de `docs/RENDIMIENTO.md` (las actuales son de un equipo de 2 núcleos).
 - [ ] Exportar el video final a 30 FPS con `--export` y ffmpeg.
 - [ ] Redactar el informe del curso si el profesor lo pide (usar la skill latex-report-rum).
@@ -80,3 +82,10 @@ No hay pruebas automáticas. Para verificar un cambio visual: exportar cuadros y
 - Ajustes visuales: olas en cuatro direcciones para evitar un patrón de cuadrícula, partículas más pequeñas, cámara más cercana durante la caída, profundidad de partículas corregida para que no se corten con el agua.
 - Añadido el límite de 30 FPS en ventana y exportación.
 - Escritos README, manual del usuario, manual del administrador, arquitectura y rendimiento.
+
+### 2026-12-08
+
+- Proyecto subido a GitHub: `Bunnydragon96/jumping-meme-rasterization` (privado).
+- Añadido `docs/MANUAL_DESARROLLADOR.md`: objetos de la escena y del personaje, funciones `make...` y `build...`, armado de cada cuadro, luz, sombra de mancha, reflejos del agua y especulares, optimizaciones, y el porqué de cada decisión.
+- Windows: runtime de MSVC estático (`/MT`, también en SDL2) para que `brinco.exe` no necesite el Visual C++ Redistributable.
+- Integración continua en `.github/workflows/build.yml`: compila y prueba en Windows (MSVC 19.52), macOS y Linux, y publica `brinco.exe` como artefacto.

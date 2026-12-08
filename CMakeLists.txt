@@ -11,6 +11,11 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+# Windows: link the C/C++ runtime statically (/MT) so brinco.exe runs on any
+# Windows 11 PC without installing the Visual C++ Redistributable.
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 option(BRINCO_BUILD_WINDOW "Compila la ventana interactiva (requiere SDL2)" ON)
 option(BRINCO_FETCH_SDL "Descarga y compila SDL2 si no esta instalado" ON)
 
@@ -61,6 +66,7 @@ if(BRINCO_BUILD_WINDOW)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     set(SDL_TEST OFF CACHE BOOL "" FORCE)
     set(SDL2_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+    set(SDL_FORCE_STATIC_VCRT ON CACHE BOOL "" FORCE)  # same /MT runtime as Brinco
     FetchContent_Declare(SDL2
       URL https://github.com/libsdl-org/SDL/releases/download/release-2.32.8/SDL2-2.32.8.tar.gz
     )

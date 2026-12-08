@@ -28,6 +28,17 @@ Opcional, para crear el video: `brew install ffmpeg`.
 
 ### Windows 11
 
+Si solo quiere ejecutar el programa, no necesita instalar herramientas. Cada vez que se sube un cambio al repositorio, GitHub Actions compila el programa en Windows con MSVC y publica el ejecutable:
+
+1. Abra el repositorio en GitHub y entre a la pestaña **Actions**.
+2. Abra la ejecución más reciente de "Compilacion multiplataforma" que tenga una marca verde.
+3. En la sección **Artifacts**, descargue `brinco-windows-x64` (requiere haber iniciado sesión en GitHub).
+4. Descomprima el archivo y ejecute `brinco.exe`. Si Windows SmartScreen muestra "Windows protegió su PC", pulse "Más información" y luego "Ejecutar de todas formas"; aparece porque el ejecutable no está firmado.
+
+El ejecutable incluye SDL2 y el entorno de ejecución de C++ (`/MT`), así que no requiere el Visual C++ Redistributable ni ninguna DLL. Junto a la ventana del programa se abre una consola donde aparecen los mensajes; no la cierre mientras la animación esté abierta.
+
+Para compilarlo usted mismo:
+
 1. Instale Visual Studio 2022 Community y marque la carga de trabajo "Desarrollo para el escritorio con C++". Esa carga incluye el compilador MSVC y CMake.
 2. Abra el menú Inicio y ejecute "Developer PowerShell for VS 2022". Use esa terminal para los comandos de este manual, porque ya tiene el compilador y CMake en la ruta.
 
@@ -134,7 +145,7 @@ SDL2 se enlaza de forma estática, así que el ejecutable es un solo archivo y n
 
 | Sistema | Qué entregar | Notas |
 | --- | --- | --- |
-| Windows 11 | `build\Release\brinco.exe` | Si el equipo destino no tiene Visual Studio, instale el paquete gratuito "Microsoft Visual C++ Redistributable 2015-2022 (x64)" |
+| Windows 11 | `build\Release\brinco.exe` | El entorno de ejecución de C++ va enlazado de forma estática (`/MT`), así que funciona en cualquier PC con Windows 11 de 64 bits sin instalar nada |
 | macOS | `build/brinco` | El ejecutable funciona en la arquitectura en que se compiló (Intel o Apple Silicon). Si se copia a otra Mac, macOS puede bloquearlo por no estar firmado; se permite desde Ajustes del Sistema, Privacidad y seguridad, o con `xattr -d com.apple.quarantine brinco` |
 
 Para entregar el proyecto como código fuente, comprima la carpeta sin el directorio `build`.
@@ -175,17 +186,20 @@ Borre la carpeta `build` y repita los pasos de la sección 3. Esto vuelve a desc
 | "No se encontro SDL2" | `BRINCO_FETCH_SDL=OFF` y no hay SDL2 instalado | Instale SDL2 o quite esa opción |
 | El programa corre muy lento (menos de 10 FPS) | Compilado en modo Debug | Windows: compile y ejecute la versión `Release`. macOS: borre `build` y vuelva a configurar sin `CMAKE_BUILD_TYPE=Debug` |
 | "No se pudo iniciar SDL" o "No se pudo crear la ventana" | No hay pantalla disponible (sesión remota sin entorno gráfico) | Use `--benchmark` o `--export`, que no necesitan ventana |
-| En Windows falta `VCRUNTIME140.dll` | Falta el entorno de ejecución de Visual C++ | Instale "Microsoft Visual C++ Redistributable 2015-2022 (x64)" |
+| En Windows falta `VCRUNTIME140.dll` | Ejecutable compilado con una versión anterior del proyecto (sin `/MT`) | Borre `build` y vuelva a compilar, o descargue el ejecutable de GitHub Actions |
+| Windows SmartScreen bloquea `brinco.exe` | El ejecutable no está firmado digitalmente | Pulse "Más información" y "Ejecutar de todas formas" |
 | macOS indica que no puede abrir la aplicación | Ejecutable copiado de otro equipo y sin firma | Vea la sección 9 |
 | "No se pudo escribir ..." al exportar | Carpeta sin permisos de escritura o disco lleno | Elija otra carpeta o libere espacio (la exportación completa ocupa cerca de 1 GB) |
 | El benchmark da resultados muy variables | Otros procesos compiten por la CPU o el equipo está en ahorro de energía | Cierre aplicaciones, conecte el cargador y use `--runs 5` |
 
 ## 12. Estado de las pruebas
 
-El código se compiló sin advertencias con GCC 13 y con Clang 18 en Linux, y allí se probaron los tres modos (ventana con SDL2 compilado desde el código fuente, benchmark y exportación). El proyecto usa únicamente C++17 estándar, CMake y SDL2, que son compatibles con macOS y Windows 11, pero la compilación en esos dos sistemas todavía debe verificarse en los equipos de entrega. Anote aquí el resultado cuando lo haga.
+El repositorio incluye una integración continua (`.github/workflows/build.yml`) que, en cada cambio, compila el programa completo (con ventana y SDL2) en Windows, macOS y Linux, y ejecuta `--help`, el benchmark y una exportación de cuadros. En Windows además comprueba que `brinco.exe` no dependa de DLL de Visual C++ ni de SDL2. En las máquinas de integración continua no hay pantalla, así que la ventana interactiva se debe probar a mano en cada equipo. Anote aquí el resultado cuando lo haga.
 
 | Sistema | Compilador | Fecha | Resultado |
 | --- | --- | --- | --- |
 | Linux (Ubuntu 24.04) | GCC 13.3, Clang 18 | 2026-11-10 | Correcto |
-| macOS | | | Pendiente |
-| Windows 11 | | | Pendiente |
+| Windows Server 2025 con Visual Studio 2026 (GitHub Actions, x64) | MSVC 19.52 | 2026-12-08 | Correcto: compila sin advertencias, benchmark y exportación funcionan |
+| macOS 26 en Apple Silicon (GitHub Actions) | Apple Clang 21 | 2026-12-08 | Correcto: compila, benchmark y exportación funcionan |
+| Ventana interactiva en la Mac de entrega | Apple Clang | | Pendiente |
+| Ventana interactiva en la laptop Windows 11 | MSVC o ejecutable de Actions | | Pendiente |
