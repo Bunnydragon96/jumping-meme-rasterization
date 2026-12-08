@@ -1,0 +1,18 @@
+# Carpetas de compilacion
+build/
+build-*/
+out/
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json
+
+# Salidas del programa
+cuadros/
+captura_*.bmp
+benchmark.csv
+*.mp4
+
+# Sistema
+.DS_Store
+Thumbs.db
