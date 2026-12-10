@@ -33,7 +33,7 @@ Si solo quiere ejecutar el programa, no necesita instalar herramientas. Cada vez
 1. Abra el repositorio en GitHub y entre a la pestaña **Actions**.
 2. Abra la ejecución más reciente de "Compilacion multiplataforma" que tenga una marca verde.
 3. En la sección **Artifacts**, descargue `brinco-windows-x64` (requiere haber iniciado sesión en GitHub).
-4. Descomprima el archivo y ejecute `brinco.exe`. Si Windows SmartScreen muestra "Windows protegió su PC", pulse "Más información" y luego "Ejecutar de todas formas"; aparece porque el ejecutable no está firmado.
+4. Descomprima el archivo completo y ejecute `brinco.exe`. La carpeta `assets` (los modelos `.obj`) debe quedar junto a `brinco.exe`. Si Windows SmartScreen muestra "Windows protegió su PC", pulse "Más información" y luego "Ejecutar de todas formas"; aparece porque el ejecutable no está firmado.
 
 El ejecutable incluye SDL2 y el entorno de ejecución de C++ (`/MT`), así que no requiere el Visual C++ Redistributable ni ninguna DLL. Junto a la ventana del programa se abre una consola donde aparecen los mensajes; no la cierre mientras la animación esté abierta.
 
@@ -141,12 +141,16 @@ La exportación no necesita ventana y produce siempre el mismo resultado, sin im
 
 ## 9. Distribución
 
-SDL2 se enlaza de forma estática, así que el ejecutable es un solo archivo y no necesita DLL adicionales de SDL.
+SDL2 se enlaza de forma estática, así que el programa no necesita DLL adicionales de SDL. Sí necesita la carpeta `assets` con los modelos `.obj`: la compilación la copia junto al ejecutable (`build/assets` o `build\Release\assets`). Entregue siempre las dos cosas juntas.
 
 | Sistema | Qué entregar | Notas |
 | --- | --- | --- |
-| Windows 11 | `build\Release\brinco.exe` | El entorno de ejecución de C++ va enlazado de forma estática (`/MT`), así que funciona en cualquier PC con Windows 11 de 64 bits sin instalar nada |
-| macOS | `build/brinco` | El ejecutable funciona en la arquitectura en que se compiló (Intel o Apple Silicon). Si se copia a otra Mac, macOS puede bloquearlo por no estar firmado; se permite desde Ajustes del Sistema, Privacidad y seguridad, o con `xattr -d com.apple.quarantine brinco` |
+| Windows 11 | `build\Release\brinco.exe` y `build\Release\assets` | El entorno de ejecución de C++ va enlazado de forma estática (`/MT`), así que funciona en cualquier PC con Windows 11 de 64 bits sin instalar nada |
+| macOS | `build/brinco` y `build/assets` | El ejecutable funciona en la arquitectura en que se compiló (Intel o Apple Silicon). Si se copia a otra Mac, macOS puede bloquearlo por no estar firmado; se permite desde Ajustes del Sistema, Privacidad y seguridad, o con `xattr -d com.apple.quarantine brinco` |
+
+| Cualquiera con Docker | La carpeta del proyecto | `docker compose build` crea la imagen `brinco:1.1` con el programa, los modelos y ffmpeg. Los pasos de uso están en el manual del usuario, sección 7 |
+
+Si el programa no encuentra los modelos, los busca en este orden: opción `--assets CARPETA`, variable de entorno `BRINCO_ASSETS`, `./assets`, `assets` junto al ejecutable (o una o dos carpetas arriba), `../share/brinco/assets` (instalación con `cmake --install`) y, por último, la carpeta del código fuente donde se compiló.
 
 Para entregar el proyecto como código fuente, comprima la carpeta sin el directorio `build`.
 
@@ -157,8 +161,11 @@ Para entregar el proyecto como código fuente, comprima la carpeta sin el direct
 | Qué se quiere cambiar | Archivo |
 | --- | --- |
 | Duración, trayectoria, trucos, poses y cámara de la animación | `src/anim/timeline.cpp` |
-| Apariencia y proporciones del personaje | `src/scene/character.cpp` |
-| Objetos del escenario y su ubicación | `src/scene/world.cpp` |
+| Forma de un objeto o de una pieza de un personaje | `assets/models/` (creados con `tools/modelgen/modelgen.cpp`) |
+| Materiales, accesorios y lista de personajes | `src/scene/character.cpp` (función `makeRoster`) |
+| Ubicación, rotación y escala de los objetos del escenario | `src/scene/world.cpp` |
+| Pantalla de selección de personaje | `src/app/engine.cpp` (función `drawSelection`) |
+| Imagen de Docker y sus servicios | `Dockerfile`, `docker-compose.yml`, `docker/brinco-docker.sh` |
 | Luz, colores del cielo y niebla | `src/scene/scene.cpp` (función `build`) |
 | Efectos de partículas | `src/scene/scene.cpp` (función `emitParticles`) |
 | Sombreado del agua y de las superficies | `src/render/shading.hpp` |
@@ -194,11 +201,13 @@ Borre la carpeta `build` y repita los pasos de la sección 3. Esto vuelve a desc
 
 ## 12. Estado de las pruebas
 
-El repositorio incluye una integración continua (`.github/workflows/build.yml`) que, en cada cambio, compila el programa completo (con ventana y SDL2) en Windows, macOS y Linux, y ejecuta `--help`, el benchmark y una exportación de cuadros. En Windows además comprueba que `brinco.exe` no dependa de DLL de Visual C++ ni de SDL2. En las máquinas de integración continua no hay pantalla, así que la ventana interactiva se debe probar a mano en cada equipo. Anote aquí el resultado cuando lo haga.
+El repositorio incluye una integración continua (`.github/workflows/build.yml`) que, en cada cambio, compila el programa completo (con ventana y SDL2) en Windows, macOS y Linux, y ejecuta `--help`, el benchmark y una exportación de cuadros con cada personaje. También construye la imagen de Docker y crea un video con ella. En Windows además comprueba que `brinco.exe` no dependa de DLL de Visual C++ ni de SDL2. En las máquinas de integración continua no hay pantalla, así que la ventana interactiva se debe probar a mano en cada equipo. Anote aquí el resultado cuando lo haga.
 
 | Sistema | Compilador | Fecha | Resultado |
 | --- | --- | --- | --- |
 | Linux (Ubuntu 24.04) | GCC 13.3, Clang 18 | 2026-11-10 | Correcto |
+| Linux (Ubuntu 24.04), versión 1.1 con modelos `.obj` y dos personajes | GCC 13.3, Clang 18 | 2026-12-10 | Correcto: sin advertencias; selección de personaje probada en ventana con un servidor X virtual |
+| Docker 29.9 (imagen Ubuntu 24.04) | GCC 13.3 | 2026-12-10 | Correcto: `docker compose build`, video de 630 cuadros a 30 FPS y ventana por X11 |
 | Windows Server 2025 con Visual Studio 2026 (GitHub Actions, x64) | MSVC 19.52 | 2026-12-08 | Correcto: compila sin advertencias, benchmark y exportación funcionan |
 | macOS 26 en Apple Silicon (GitHub Actions) | Apple Clang 21 | 2026-12-08 | Correcto: compila, benchmark y exportación funcionan |
 | Ventana interactiva en la Mac de entrega | Apple Clang | | Pendiente |

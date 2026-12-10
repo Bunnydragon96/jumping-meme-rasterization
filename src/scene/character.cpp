@@ -1,28 +1,17 @@
 #include "scene/character.hpp"
 
-#include "render/primitives.hpp"
-
 namespace tr {
 
 namespace {
 
-// Palette of the character (an original design).
-const Vec3 kSkin{0.45f, 0.70f, 0.26f};
-const Vec3 kSkinDark{0.29f, 0.52f, 0.20f};
-const Vec3 kBelly{0.95f, 0.90f, 0.66f};
-const Vec3 kPads{1.00f, 0.62f, 0.22f};
-const Vec3 kScarf{0.93f, 0.30f, 0.24f};
-const Vec3 kBoard{0.42f, 0.30f, 0.78f};
-const Vec3 kBoardTrim{1.00f, 0.83f, 0.25f};
-const Vec3 kMetal{0.25f, 0.27f, 0.32f};
-
-// Body proportions (meters).
-constexpr float kUpperArm = 0.26f, kForearm = 0.25f, kArmRadius = 0.058f;
-constexpr float kThigh = 0.38f, kShin = 0.36f, kLegRadius = 0.072f;
+// Body proportions shared by both riders (meters).
+constexpr float kUpperArm = 0.26f, kForearm = 0.25f;
+constexpr float kThigh = 0.38f, kShin = 0.36f;
 const Vec3 kThruster{0.27f, -0.07f, 0.55f};
 
-// Matrix that maps the unit segment mesh (radius 1, from y = 0 to y = 1)
-// onto the bone that goes from p0 to p1.
+// Matrix that maps the unit segment model (radius 1, from y = 0 to y = 1)
+// onto the bone that goes from p0 to p1: a rotation that aligns +Y with the
+// bone, a scale (radius, bone length, radius) and a translation to p0.
 Mat4 segmentMatrix(const Vec3& p0, const Vec3& p1, float radius) {
     Vec3 y = p1 - p0;
     Vec3 yn = normalize(y);
@@ -32,73 +21,84 @@ Mat4 segmentMatrix(const Vec3& p0, const Vec3& p1, float radius) {
     return fromBasis(x * radius, y, z * radius, p0);
 }
 
+std::vector<CharacterSpec> makeRoster() {
+    std::vector<CharacterSpec> list;
+
+    CharacterSpec brinco;
+    brinco.id = "brinco";
+    brinco.name = "BRINCO";
+    brinco.description = "COQUI CON PANUELO";
+    brinco.eyes.specular = 0.9f;
+    brinco.eyes.shininess = 70.0f;
+    brinco.board.specular = 0.35f;
+    brinco.board.shininess = 40.0f;
+    for (int i = 0; i < 2; ++i) {
+        CharacterSpec::Accessory tail;
+        tail.attach = {0, 0.27f, 0.27f};
+        tail.yaw = i == 0 ? -18.0f : 18.0f;
+        tail.yawAmp = 14.0f;
+        tail.pitch = -8.0f;
+        tail.pitchAmp = 12.0f;
+        tail.freq = 13.0f;
+        tail.phase = float(i) * 1.7f;
+        brinco.accessories.push_back(tail);
+    }
+    list.push_back(brinco);
+
+    CharacterSpec voltio;
+    voltio.id = "voltio";
+    voltio.name = "VOLTIO";
+    voltio.description = "ROBOT CON ANTENA";
+    voltio.armRadius = 0.05f;
+    voltio.legRadius = 0.062f;
+    voltio.skin.specular = 0.55f;  // painted metal
+    voltio.skin.shininess = 48.0f;
+    voltio.eyes.emissive = 1.0f;   // the visor is a glowing screen
+    voltio.board.specular = 0.5f;
+    voltio.board.shininess = 60.0f;
+    voltio.trailColor = {1.0f, 0.62f, 0.25f};
+    CharacterSpec::Accessory antenna;
+    antenna.attach = {0.13f, 0.44f, 0.02f};
+    antenna.onHead = true;
+    antenna.pitch = 6.0f;
+    antenna.pitchAmp = 10.0f;
+    antenna.roll = -8.0f;
+    antenna.rollAmp = 9.0f;
+    antenna.freq = 9.0f;
+    voltio.accessories.push_back(antenna);
+    list.push_back(voltio);
+
+    return list;
+}
+
 }  // namespace
 
-Character::Character() {
-    using namespace prim;
+const std::vector<CharacterSpec>& characterRoster() {
+    static const std::vector<CharacterSpec> roster = makeRoster();
+    return roster;
+}
 
-    // ---- Hover board (origin: center of the deck, forward is -Z) ----
-    board_.append(ellipsoid({0.36f, 0.06f, 0.95f}, 18, 8, kBoard), translate({0, -0.06f, 0}));
-    board_.append(box({0.05f, 0.008f, 0.45f}, kBoardTrim), translate({0, 0.0f, -0.05f}));
-    board_.append(box({0.012f, 0.10f, 0.16f}, kBoardTrim), translate({0, -0.18f, 0.55f}));
-    for (float side : {-1.0f, 1.0f}) {
-        Mat4 pod = translate({side * kThruster.x, kThruster.y, kThruster.z}) * rotateX(radians(90.0f));
-        board_.append(cylinder(0.085f, 0.07f, 0.42f, 10, kMetal), pod);
-        boardGlow_.append(cylinder(0.058f, 0.058f, 0.02f, 10, {0.45f, 1.0f, 1.0f}),
-                          translate({0, 0, 0.415f}) * pod);
-    }
-    board_.computeBounds();
-    boardGlow_.computeBounds();
+int findCharacter(const std::string& id) {
+    const auto& roster = characterRoster();
+    for (size_t i = 0; i < roster.size(); ++i)
+        if (roster[i].id == id) return int(i);
+    return -1;
+}
 
-    // ---- Torso (origin: center of the torso) ----
-    torso_.append(ellipsoid({0.29f, 0.33f, 0.25f}, 16, 12, kSkin), Mat4::identity());
-    torso_.append(ellipsoid({0.22f, 0.26f, 0.12f}, 12, 10, kBelly), translate({0, -0.04f, -0.17f}));
-    torso_.append(ellipsoid({0.07f, 0.07f, 0.03f}, 8, 6, kSkinDark), translate({-0.12f, 0.06f, 0.215f}));
-    torso_.append(ellipsoid({0.07f, 0.07f, 0.03f}, 8, 6, kSkinDark), translate({0.12f, 0.06f, 0.215f}));
-    torso_.append(ellipsoid({0.06f, 0.06f, 0.03f}, 8, 6, kSkinDark), translate({0.0f, -0.12f, 0.235f}));
-    torso_.append(torus(0.21f, 0.055f, 16, 8, kScarf), translate({0, 0.27f, 0}) * scale({1.2f, 1.0f, 1.05f}));
-    torso_.append(sphere(0.07f, 8, 6, kScarf), translate({0, 0.27f, 0.25f}));
-    torso_.computeBounds();
+Character::Character(ModelLibrary& models, const CharacterSpec& spec) : spec_(spec) {
+    auto part = [&](const char* name) { return &models.get("personajes/" + spec.id + "/" + name); };
+    board_ = part("tabla");
+    boardGlow_ = part("tabla_brillo");
+    torso_ = part("torso");
+    head_ = part("cabeza");
+    eyes_ = part("ojos");
+    segment_ = part("segmento");
+    joint_ = part("articulacion");
+    hand_ = part("mano");
+    foot_ = part("pie");
+    accessory_ = part("accesorio");
+    shadow_ = &models.get("comun/sombra");
 
-    // ---- Head (origin: neck) ----
-    head_.append(ellipsoid({0.34f, 0.22f, 0.29f}, 18, 12, kSkin), translate({0, 0.16f, -0.03f}));
-    head_.append(ellipsoid({0.30f, 0.12f, 0.25f}, 14, 8, kBelly), translate({0, 0.07f, -0.05f}));
-    head_.append(ellipsoid({0.24f, 0.014f, 0.06f}, 12, 6, {0.25f, 0.12f, 0.10f}), translate({0, 0.105f, -0.27f}));
-    for (float side : {-1.0f, 1.0f}) {
-        head_.append(sphere(0.13f, 12, 10, kSkin), translate({side * 0.18f, 0.34f, -0.08f}));
-        head_.append(ellipsoid({0.06f, 0.04f, 0.03f}, 8, 6, {0.98f, 0.60f, 0.55f}),
-                     translate({side * 0.22f, 0.11f, -0.23f}));
-        eyes_.append(sphere(0.10f, 12, 10, {0.98f, 0.98f, 0.95f}), translate({side * 0.18f, 0.345f, -0.125f}));
-        eyes_.append(ellipsoid({0.055f, 0.065f, 0.03f}, 10, 8, {0.06f, 0.05f, 0.08f}),
-                     translate({side * 0.18f, 0.35f, -0.212f}));
-        eyes_.append(sphere(0.018f, 6, 5, {1, 1, 1}), translate({side * 0.18f + 0.022f, 0.378f, -0.236f}));
-    }
-    head_.computeBounds();
-    eyes_.computeBounds();
-
-    // ---- Limb pieces ----
-    segment_ = cylinder(1.0f, 0.82f, 1.0f, 10, kSkin, false);
-    joint_ = sphere(1.0f, 10, 8, kSkin);
-
-    hand_.append(ellipsoid({0.07f, 0.08f, 0.045f}, 10, 8, kSkin), translate({0, 0.05f, 0}));
-    for (Vec3 f : {Vec3{-0.06f, 0.14f, 0}, Vec3{0, 0.165f, 0}, Vec3{0.06f, 0.14f, 0}})
-        hand_.append(sphere(0.036f, 8, 6, kPads), translate(f));
-    hand_.computeBounds();
-
-    foot_.append(ellipsoid({0.085f, 0.045f, 0.17f}, 10, 8, kSkin), translate({0, -0.03f, -0.09f}));
-    for (Vec3 f : {Vec3{-0.07f, -0.04f, -0.26f}, Vec3{0, -0.04f, -0.285f}, Vec3{0.07f, -0.04f, -0.26f}})
-        foot_.append(sphere(0.042f, 8, 6, kPads), translate(f));
-    foot_.computeBounds();
-
-    scarfTail_.append(cylinder(0.05f, 0.02f, 0.38f, 6, kScarf), scale({1.0f, 0.35f, 1.0f}) * rotateX(radians(90.0f)));
-    scarfTail_.computeBounds();
-
-    shadow_ = disc(1.0f, 20, Vec3(1.0f), Vec3(0.0f));
-
-    glossy_.specular = 0.9f;
-    glossy_.shininess = 70.0f;
-    boardMat_.specular = 0.35f;
-    boardMat_.shininess = 40.0f;
     glow_.emissive = 1.0f;
     shadowMat_.kind = ShadeKind::Shadow;
     shadowMat_.doubleSided = true;
@@ -125,10 +125,10 @@ void Character::emitLimb(std::vector<DrawCmd>& out, const Vec3& root, const Vec3
     Vec3 end = root + dir * dist;
 
     float r2 = radius * 0.82f;
-    out.push_back({&joint_, translate(root) * scale(radius * 1.08f), skin_});
-    out.push_back({&segment_, segmentMatrix(root, joint, radius), skin_});
-    out.push_back({&joint_, translate(joint) * scale(r2 * 1.06f), skin_});
-    out.push_back({&segment_, segmentMatrix(joint, end, r2), skin_});
+    out.push_back({joint_, translate(root) * scale(radius * 1.08f), spec_.skin});
+    out.push_back({segment_, segmentMatrix(root, joint, radius), spec_.skin});
+    out.push_back({joint_, translate(joint) * scale(r2 * 1.06f), spec_.skin});
+    out.push_back({segment_, segmentMatrix(joint, end, r2), spec_.skin});
     *jointOut = joint;
     *endOut = end;
 }
@@ -137,24 +137,28 @@ void Character::emit(std::vector<DrawCmd>& out, const RiderState& rider, float t
     const Mat4& B = rider.board;
     const Pose& p = rider.pose;
 
-    out.push_back({&board_, B, boardMat_});
-    out.push_back({&boardGlow_, B, glow_});
+    out.push_back({board_, B, spec_.board});
+    out.push_back({boardGlow_, B, glow_});
 
     Vec3 breathing{0.0f, 0.012f * std::sin(time * 3.0f), 0.0f};
     Mat4 body = B * translate(p.bodyOffset + breathing) * rotateY(radians(p.bodyRot.y)) *
                 rotateX(radians(p.bodyRot.x)) * rotateZ(radians(p.bodyRot.z));
-    out.push_back({&torso_, body, skin_});
+    out.push_back({torso_, body, spec_.skin});
 
     Mat4 head = body * translate({0, 0.30f, -0.02f}) * rotateY(radians(p.headRot.y)) *
                 rotateX(radians(p.headRot.x)) * rotateZ(radians(p.headRot.z));
-    out.push_back({&head_, head, skin_});
-    out.push_back({&eyes_, head, glossy_});
+    out.push_back({head_, head, spec_.skin});
+    out.push_back({eyes_, head, spec_.eyes});
 
-    // The scarf tails flap in the wind (simple secondary motion).
-    for (int i = 0; i < 2; ++i) {
-        float sway = radians((i == 0 ? -18.0f : 18.0f) + 14.0f * std::sin(time * 13.0f + float(i) * 1.7f));
-        float lift = radians(-8.0f + 12.0f * std::sin(time * 17.0f + float(i) * 2.3f));
-        out.push_back({&scarfTail_, body * translate({0, 0.27f, 0.27f}) * rotateY(sway) * rotateX(lift), skin_});
+    // Accessories with secondary motion (scarf tails, antenna): each angle
+    // oscillates around its rest value.
+    for (const CharacterSpec::Accessory& a : spec_.accessories) {
+        float w = time * a.freq + a.phase;
+        float yaw = radians(a.yaw + a.yawAmp * std::sin(w));
+        float pitch = radians(a.pitch + a.pitchAmp * std::sin(w * 1.3f + 0.6f));
+        float roll = radians(a.roll + a.rollAmp * std::cos(w * 0.9f));
+        const Mat4& parent = a.onHead ? head : body;
+        out.push_back({accessory_, parent * translate(a.attach) * rotateY(yaw) * rotateX(pitch) * rotateZ(roll), spec_.skin});
     }
 
     for (int i = 0; i < 2; ++i) {
@@ -165,11 +169,11 @@ void Character::emit(std::vector<DrawCmd>& out, const RiderState& rider, float t
         Vec3 handTarget = lerp(body.point(i == 0 ? p.handL : p.handR), B.point(i == 0 ? p.handBoardL : p.handBoardR),
                                i == 0 ? p.handLockL : p.handLockR);
         Vec3 elbow, wrist;
-        emitLimb(out, shoulder, handTarget, body.dir({side * 0.5f, -0.7f, 0.6f}), kUpperArm, kForearm, kArmRadius,
+        emitLimb(out, shoulder, handTarget, body.dir({side * 0.5f, -0.7f, 0.6f}), kUpperArm, kForearm, spec_.armRadius,
                  &elbow, &wrist);
         Vec3 fore = normalize(wrist - elbow);
         Vec3 hx = normalize(cross(fore, body.dir({0, 0, 1})));
-        out.push_back({&hand_, fromBasis(hx, fore, cross(hx, fore), wrist), skin_});
+        out.push_back({hand_, fromBasis(hx, fore, cross(hx, fore), wrist), spec_.skin});
 
         // Leg. The foot target slides between "planted on the board" and a
         // free target relative to the torso (used by the airborne tricks).
@@ -177,13 +181,13 @@ void Character::emit(std::vector<DrawCmd>& out, const RiderState& rider, float t
         Vec3 footTarget = lerp(body.point(i == 0 ? p.footL : p.footR), B.point({side * 0.17f, 0.075f, 0.04f}),
                                p.footLock);
         Vec3 knee, ankle;
-        emitLimb(out, hip, footTarget, body.dir({side * 0.8f, 0.3f, -0.7f}), kThigh, kShin, kLegRadius, &knee,
+        emitLimb(out, hip, footTarget, body.dir({side * 0.8f, 0.3f, -0.7f}), kThigh, kShin, spec_.legRadius, &knee,
                  &ankle);
         Vec3 fwd = normalize(lerp(body.dir({0, -0.5f, -0.85f}), B.dir({0, 0, -1}), p.footLock));
         Vec3 up = normalize(lerp(body.dir({0, 0.85f, -0.5f}), B.dir({0, 1, 0}), p.footLock));
         Vec3 fz = -fwd;
         Vec3 fx = normalize(cross(up, fz));
-        out.push_back({&foot_, fromBasis(fx, cross(fz, fx), fz, ankle), skin_});
+        out.push_back({foot_, fromBasis(fx, cross(fz, fx), fz, ankle), spec_.skin});
     }
 
     // Blob shadow on the surface below, fading out with height.
@@ -192,7 +196,7 @@ void Character::emit(std::vector<DrawCmd>& out, const RiderState& rider, float t
         Material m = shadowMat_;
         m.tint = Vec3(saturate(1.0f - heightAbove / 14.0f));
         float s = 0.85f + heightAbove * 0.10f;
-        out.push_back({&shadow_, translate({rider.position.x, rider.groundY + 0.03f, rider.position.z}) *
+        out.push_back({shadow_, translate({rider.position.x, rider.groundY + 0.03f, rider.position.z}) *
                                      scale({s, 1.0f, s * 1.5f}),
                        m});
     }

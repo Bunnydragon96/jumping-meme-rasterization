@@ -12,7 +12,15 @@ bool crossed(float eventTime, float t0, float t1) { return eventTime > t0 && eve
 
 }  // namespace
 
-Scene::Scene() { reset(); }
+Scene::Scene() : world_(models_) {
+    for (const CharacterSpec& spec : characterRoster()) characters_.emplace_back(models_, spec);
+    reset();
+}
+
+void Scene::setCharacter(int index) {
+    if (index < 0 || index >= int(characters_.size())) return;
+    active_ = index;
+}
 
 void Scene::reset() {
     time_ = 0.0f;
@@ -117,7 +125,7 @@ void Scene::emitParticles(float t0, float t1, float dt) {
         p.pos = Character::thrusterPosition(r, side);
         p.vel = r.board.dir({0, 0, 1}) * 2.5f + r.velocity * 0.6f +
                 Vec3{rng_.range(-0.4f, 0.4f), rng_.range(-0.4f, 0.4f), rng_.range(-0.4f, 0.4f)};
-        p.color = {0.40f, 0.95f, 1.0f};
+        p.color = character().spec().trailColor;
         p.size = 0.09f;
         p.growth = -0.10f;
         p.maxLife = rng_.range(0.3f, 0.45f);
@@ -171,7 +179,7 @@ void Scene::emitParticles(float t0, float t1, float dt) {
 void Scene::build(std::vector<DrawCmd>& cmds, FrameUniforms& u, const CameraRig& camera, int width, int height) {
     cmds.clear();
     world_.emit(cmds, time_);
-    character_.emit(cmds, rider_, time_);
+    character().emit(cmds, rider_, time_ + characterClock);
 
     // Lighting: a warm afternoon sun over a hazy tropical sea.
     u.sunDir = normalize(Vec3{0.42f, 0.78f, 0.46f});

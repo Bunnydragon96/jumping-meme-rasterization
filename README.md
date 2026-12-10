@@ -9,9 +9,11 @@ Brinco es una animación 3D de 21 segundos dibujada por un rasterizador escrito 
 
 ## La animación
 
-Un coquí llamado Brinco recorre una meseta sobre su tabla flotante, salta por una rampa al borde del risco, hace cinco trucos durante la caída mientras cruza tres aros flotantes, cae al mar y se aleja navegando hacia un faro. La idea de la secuencia (recorrido, salto, trucos en el aire, caída al agua) está inspirada en un video de TikTok; el personaje, la escena, los modelos y los efectos son diseños propios.
+Al abrir el programa se elige el personaje: **Brinco**, un coquí con pañuelo, o **Voltio**, un robot con antena. El personaje recorre una meseta sobre su tabla flotante, salta por una rampa al borde del risco, hace cinco trucos durante la caída mientras cruza tres aros flotantes, cae al mar y se aleja navegando hacia un faro. La idea de la secuencia (recorrido, salto, trucos en el aire, caída al agua) está inspirada en un video de TikTok; el personaje, la escena, los modelos y los efectos son diseños propios.
 
-La escena contiene 178 instancias de 14 tipos de objeto distintos: la meseta de lanzamiento, el camino de piedra con rampa, el arco con banderines, palmas, arbustos con flores, rocas, ruinas, islotes flotantes, aros, nubes, peñones, veleros, boyas y un faro, además del mar y del personaje con su tabla.
+Todos los objetos son modelos predefinidos: 58 archivos `.obj` en `assets/models/` (38 del escenario y 10 piezas por personaje). El programa los carga al iniciar y arma la escena colocando 225 copias, cada una con su propia traslación, rotación y escala. Hay 14 tipos de objeto distintos: la meseta de lanzamiento, el camino de piedra con rampa, el arco con banderines, palmas, arbustos con flores, rocas, ruinas, islotes flotantes, aros, nubes, peñones, veleros, boyas y un faro, además del mar y de los personajes con su tabla.
+
+![Selección de personaje](docs/img/seleccion_personajes.jpg)
 
 ## Inicio rápido
 
@@ -35,12 +37,23 @@ cmake --build build --config Release
 .\build\Release\brinco.exe
 ```
 
-Los pasos detallados de instalación están en el [manual del administrador](docs/MANUAL_ADMINISTRADOR.md).
+Con Docker, sin instalar compilador (crea el video en `salida/`):
+
+```bash
+docker compose build
+docker compose run --rm video                        # Brinco
+docker compose run --rm -e PERSONAJE=voltio video    # Voltio
+docker compose run --rm benchmark                    # perfil de rendimiento
+```
+
+Los pasos detallados de instalación están en el [manual del administrador](docs/MANUAL_ADMINISTRADOR.md) y los de Docker en el [manual del usuario](docs/MANUAL_USUARIO.md#7-ejecutar-con-docker).
 
 ## Controles principales
 
 | Tecla | Acción |
 | --- | --- |
+| Flechas y Enter | Elegir personaje en la pantalla inicial |
+| E | Volver a la selección de personaje |
 | Espacio | Pausar o continuar la animación |
 | Flechas o A, D, W, S | Orbitar la cámara alrededor del personaje (solo en pausa) |
 | Z, X | Acercar y alejar la cámara (solo en pausa) |
@@ -54,7 +67,8 @@ La lista completa está en el [manual del usuario](docs/MANUAL_USUARIO.md).
 
 | Comando | Qué hace |
 | --- | --- |
-| `brinco` | Ventana interactiva a 30 FPS |
+| `brinco` | Ventana interactiva a 30 FPS, empieza en la selección de personaje |
+| `brinco --personaje voltio` | Ventana directamente con Voltio (también sirve con `--export` y `--benchmark`) |
 | `brinco --benchmark` | Mide el rendimiento con 1, 2, 4... hilos y guarda `benchmark.csv` |
 | `brinco --export cuadros` | Guarda los 630 cuadros como imágenes BMP para crear un video a 30 FPS |
 | `brinco --help` | Muestra todas las opciones |
@@ -64,6 +78,8 @@ La lista completa está en el [manual del usuario](docs/MANUAL_USUARIO.md).
 ```
 brinco-rasterizer/
 ├── CMakeLists.txt          Compilación para macOS y Windows
+├── Dockerfile              Imagen de Docker (compila y empaca el programa)
+├── docker-compose.yml      Servicios: video, benchmark, cuadros y ventana
 ├── README.md               Este archivo
 ├── CLAUDE.md               Bitácora de progreso del proyecto
 ├── docs/
@@ -72,11 +88,14 @@ brinco-rasterizer/
 │   ├── ARQUITECTURA.md            Documentación técnica del código
 │   ├── RENDIMIENTO.md             Perfil de rendimiento y paralelismo
 │   └── benchmark_ejemplo.csv      Resultados de ejemplo del benchmark
+├── assets/models/          Los 58 modelos .obj (escenario, personajes, sombra)
+├── tools/modelgen/         Herramienta con la que se crearon los modelos
+├── docker/                 Punto de entrada de la imagen de Docker
 └── src/
     ├── main.cpp            Opciones de línea de comandos
     ├── core/               Matemática, grupo de hilos y perfilador
-    ├── render/             Rasterizador, sombreado, partículas, HUD e imágenes
-    ├── scene/              Personaje, mundo, partículas, cámara y escena
+    ├── render/             Rasterizador, sombreado, partículas, HUD, imágenes y lector OBJ
+    ├── scene/              Personajes, mundo, biblioteca de modelos, partículas, cámara y escena
     ├── anim/               Línea de tiempo: trayectoria, poses, trucos y cámara
     └── app/                Motor, ventana (SDL2), benchmark y exportación
 ```
@@ -94,7 +113,7 @@ SDL2 no dibuja la escena. Solo recibe el arreglo de píxeles ya calculado por el
 
 ## Originalidad y licencias
 
-Este proyecto no incluye modelos, texturas, imágenes, audio ni código de terceros, con la única excepción de la biblioteca SDL2, que se distribuye bajo la licencia zlib y permite su uso libre. Todos los modelos se generan por código a partir de primitivas (cajas, esferas, cilindros, toros) en `src/render/primitives.cpp`, `src/scene/character.cpp` y `src/scene/world.cpp`. El personaje Brinco y la escena son diseños originales y no reproducen personajes, escenarios, logotipos ni música de ningún videojuego o video. El video de TikTok que inspiró la idea no forma parte del proyecto y no debe incluirse en la entrega.
+Este proyecto no incluye modelos, texturas, imágenes, audio ni código de terceros, con la única excepción de la biblioteca SDL2, que se distribuye bajo la licencia zlib y permite su uso libre. Todos los modelos de `assets/models/` se diseñaron para este proyecto con la herramienta `tools/modelgen`, a partir de formas básicas (cajas, esferas, cilindros, toros). Los personajes Brinco y Voltio y la escena son diseños originales y no reproducen personajes, escenarios, logotipos ni música de ningún videojuego o video. El video de TikTok que inspiró la idea no forma parte del proyecto y no debe incluirse en la entrega.
 
 ## Documentación
 
@@ -102,4 +121,4 @@ Este proyecto no incluye modelos, texturas, imágenes, audio ni código de terce
 2. [Manual del administrador](docs/MANUAL_ADMINISTRADOR.md)
 3. [Arquitectura y técnicas](docs/ARQUITECTURA.md)
 4. [Perfil de rendimiento y paralelismo](docs/RENDIMIENTO.md)
-5. [Manual del desarrollador](docs/MANUAL_DESARROLLADOR.md): objetos de la escena, cómo se arma la escena, luz, sombras, reflejos y optimizaciones, con el porqué de cada decisión
+5. [Manual del desarrollador](docs/MANUAL_DESARROLLADOR.md): cómo se crearon los modelos, cómo se transformaron con traslación, rotación y escala, cómo se arma la escena, luz, sombras, reflejos y optimizaciones, con el porqué de cada decisión

@@ -42,11 +42,13 @@ jobs:
         shell: bash
         run: ${{ steps.exe.outputs.path }} --benchmark --runs 1 --csv benchmark.csv
 
-      - name: Exportar 2 segundos de cuadros
+      - name: Exportar 2 segundos de cuadros con cada personaje
         shell: bash
         run: |
-          ${{ steps.exe.outputs.path }} --export cuadros --from 4 --to 6
+          ${{ steps.exe.outputs.path }} --export cuadros --from 4 --to 6 --personaje brinco
+          ${{ steps.exe.outputs.path }} --export cuadros_voltio --from 4 --to 6 --personaje voltio
           ls cuadros | wc -l
+          ls cuadros_voltio | wc -l
 
       - name: Verificar que brinco.exe no necesita DLL de Visual C++
         if: runner.os == 'Windows'
@@ -62,15 +64,31 @@ jobs:
           sys.exit("Depende de: " + ", ".join(bad) if bad else 0)
           PY
 
-      - name: Publicar brinco.exe
+      - name: Publicar brinco.exe con sus modelos
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: brinco-windows-x64
-          path: build/Release/brinco.exe
+          path: |
+            build/Release/brinco.exe
+            build/Release/assets
 
       - name: Publicar resultados del benchmark
         uses: actions/upload-artifact@v4
         with:
           name: benchmark-${{ matrix.os }}
           path: benchmark.csv
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir la imagen
+        run: docker compose build
+
+      - name: Crear el video de Voltio con la imagen
+        run: |
+          mkdir -p salida
+          docker compose run --rm -e PERSONAJE=voltio video --from 4 --to 6
+          ls -l salida

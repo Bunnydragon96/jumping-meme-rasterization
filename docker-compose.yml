@@ -1,0 +1,45 @@
+# Brinco con Docker Compose. Los resultados quedan en la carpeta ./salida.
+#
+#   docker compose build                         compila la imagen (una vez)
+#   docker compose run --rm video                video de Brinco en salida/brinco_brinco.mp4
+#   docker compose run --rm -e PERSONAJE=voltio video   video de Voltio
+#   docker compose run --rm video --from 4 --to 14      solo una parte (opciones extra de brinco)
+#   docker compose run --rm benchmark            perfil de rendimiento en salida/benchmark.csv
+#   docker compose run --rm cuadros              cuadros BMP en salida/cuadros
+#   docker compose --profile ventana run --rm ventana   ventana interactiva (necesita un servidor X)
+#
+# Detalles para Windows, macOS y Linux: docs/MANUAL_USUARIO.md, seccion 7.
+
+x-brinco: &brinco
+  build: .
+  image: brinco:1.1
+  volumes:
+    - ./salida:/salida
+  environment:
+    PERSONAJE: ${PERSONAJE:-brinco}
+
+services:
+  video:
+    <<: *brinco
+    environment:
+      PERSONAJE: ${PERSONAJE:-brinco}
+      BRINCO_MODO: video
+
+  benchmark:
+    <<: *brinco
+    command: ["--benchmark", "--runs", "3", "--csv", "/salida/benchmark.csv"]
+
+  cuadros:
+    <<: *brinco
+    command: ["--export", "/salida/cuadros"]
+
+  ventana:
+    <<: *brinco
+    profiles: ["ventana"]
+    environment:
+      PERSONAJE: ${PERSONAJE:-brinco}
+      BRINCO_MODO: ventana
+      DISPLAY: ${DISPLAY:-host.docker.internal:0}
+    volumes:
+      - ./salida:/salida
+      - /tmp/.X11-unix:/tmp/.X11-unix

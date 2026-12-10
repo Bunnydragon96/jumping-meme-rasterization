@@ -16,3 +16,6 @@ benchmark.csv
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Resultados de Docker
+salida/

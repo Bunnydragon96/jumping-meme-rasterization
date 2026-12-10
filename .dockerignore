@@ -1,0 +1,10 @@
+.git
+.github
+build
+build-*
+out
+docs
+salida
+cuadros
+*.mp4
+*.bmp

@@ -1,115 +1,163 @@
 # Manual del desarrollador
 
-Este manual explica cómo está hecha la escena de Brinco y por qué se tomaron las decisiones técnicas: qué objetos se crearon, cómo se arma la escena en el programa, qué se hizo para que el programa sea rápido y cómo funcionan la luz, las sombras y los reflejos. Complementa a `ARQUITECTURA.md` (la tubería de rasterización paso a paso) y a `RENDIMIENTO.md` (las mediciones). Para compilar e instalar, vea `MANUAL_ADMINISTRADOR.md`.
+Este manual explica cómo está hecha la escena de Brinco y por qué se tomaron las decisiones técnicas: qué modelos se crearon, cómo se transformaron con traslación, rotación y escala, cómo se arma la escena en el programa, qué se hizo para que el programa sea rápido y cómo funcionan la luz, las sombras y los reflejos. Complementa a `ARQUITECTURA.md` (la tubería de rasterización paso a paso) y a `RENDIMIENTO.md` (las mediciones). Para compilar e instalar, vea `MANUAL_ADMINISTRADOR.md`.
 
 ## 1. Idea general
 
-Todo lo que aparece en pantalla se genera con código al iniciar el programa. No hay archivos de modelos, texturas ni imágenes. Cada objeto se construye juntando primitivas geométricas (cajas, esferas, cilindros, toros, rejillas) en una malla, y la escena se arma colocando copias de esas mallas con una matriz de modelo distinta.
+Cada objeto de la animación es un **modelo predefinido**: un archivo `.obj` (formato Wavefront, texto plano) guardado en `assets/models/`. Hay 58 modelos: 38 del escenario y 10 piezas por cada uno de los dos personajes. El programa no construye geometría al ejecutarse. Al iniciar, lee los archivos `.obj` y después arma la escena colocando copias de esos modelos, cada una con su propia **matriz de modelo** hecha de traslación, rotación y escala.
 
-Se eligió así por tres razones:
+```text
+assets/models/
+  escenario/     mar, meseta, losa_camino, rampa, arco, palma_1..3, roca_1..4, aro, faro, boya, nube_1..3, ...
+  personajes/
+    brinco/      tabla, tabla_brillo, torso, cabeza, ojos, segmento, articulacion, mano, pie, accesorio
+    voltio/      las mismas 10 piezas, con otra forma y otros colores
+  comun/         sombra
+```
 
-1. **Derechos de autor.** Al no usar modelos de terceros, el personaje y el escenario son originales y no hay licencias que cumplir.
-2. **Control.** Cada objeto está pensado para el rasterizador: con pocos triángulos, colores por vértice en lugar de texturas y una esfera envolvente para descartarlo rápido.
-3. **Determinismo.** Las formas irregulares (rocas, islotes, palmas) usan un generador pseudoaleatorio con semilla fija (`Rng` en `src/core/math.hpp`). La escena es idéntica en cada ejecución, lo que permite comparar mediciones de rendimiento y exportar siempre el mismo video.
+Se eligió así por cuatro razones:
 
-## 2. Bloques de construcción
+1. **Separar modelado y animación.** Los modelos se crean una vez (sección 2) y quedan como datos. El programa solo los carga y los transforma, que es la forma en que trabaja cualquier motor gráfico.
+2. **Derechos de autor.** Todos los modelos se diseñaron para este proyecto; no hay modelos de terceros ni licencias que cumplir.
+3. **Control.** Cada modelo está pensado para el rasterizador: con pocos triángulos, colores por vértice en lugar de texturas y una esfera envolvente para descartarlo rápido.
+4. **Determinismo.** Los archivos no cambian entre ejecuciones y las posiciones aleatorias usan semillas fijas (`Rng` en `src/core/math.hpp`). La escena es idéntica cada vez, lo que permite comparar mediciones y exportar siempre el mismo video.
 
-### 2.1 La malla (`src/render/mesh.hpp`)
+## 2. Cómo se crearon los modelos
 
-Una `Mesh` guarda una lista de vértices (posición, normal y color) y una lista de índices de triángulos. Tiene tres operaciones clave:
+### 2.1 La herramienta de modelado (`tools/modelgen/`)
 
-- `append(otra, matriz)`: copia otra malla transformada por una matriz. Así se "hornean" varias piezas en una sola malla. Un objeto compuesto de 20 piezas cuesta un solo comando de dibujo y una sola prueba de descarte.
-- `addFlatTriangle` y `addFlatQuad`: añaden caras planas sueltas (hojas de palma, banderines, velas).
-- `computeBounds()`: calcula la esfera envolvente que usa el descarte por frustum.
+Los modelos se crearon con una herramienta de modelado propia, `brinco_modelgen`, que no forma parte de la animación. Cada modelo se describe una sola vez juntando formas básicas, y la herramienta escribe el resultado como `.obj`. Los archivos generados están en el repositorio, así que solo hace falta volver a ejecutarla para cambiar un modelo:
 
-### 2.2 Primitivas (`src/render/primitives.cpp`)
+```bash
+cmake --build build --target brinco_modelgen
+./build/brinco_modelgen assets/models
+```
+
+Las formas básicas están en `tools/modelgen/primitives.cpp`:
 
 | Función | Qué genera | Dónde se usa |
 | --- | --- | --- |
-| `box` | Caja con caras planas | Camino de piedra, rampa, arco, ruinas, puerta del faro |
-| `sphere` | Esfera UV con sombreado suave | Ojos, dedos, flores, adornos de los aros, linterna de la boya |
-| `ellipsoid` | Esfera escalada por eje con normales correctas | Cuerpo y cabeza de Brinco, tabla, arbustos, nubes, parches de pasto |
-| `cylinder` | Cilindro o cono truncado | Tronco de palma, faro, boyas, propulsores, mástil, brazos y piernas |
-| `torus` | Toro (dona) | Aros dorados, pañuelo del personaje |
+| `box` | Caja con caras planas | Losas, rampa, arco, ruinas, cuerpo y cabeza de Voltio |
+| `sphere` | Esfera UV con sombreado suave | Ojos, dedos, flores, adornos de los aros, articulaciones |
+| `ellipsoid` | Esfera escalada por eje con normales correctas | Cuerpo y cabeza de Brinco, tabla, arbustos, nubes, parche de pasto |
+| `cylinder` | Cilindro o cono truncado | Tronco de palma, faro, boyas, propulsores, mástil, huesos, antena |
+| `torus` | Toro (dona) | Aros dorados, pañuelo de Brinco |
 | `grid` | Rejilla plana | El mar |
 | `disc` | Disco con degradado del centro al borde | Sombra del personaje |
-| `rock` | Esfera deformada al azar con caras planas | Rocas |
+| `rock` | Esfera deformada con caras planas | Rocas |
 | `loft` | Anillos elípticos apilados con irregularidad | Mesetas, islotes, columnas de roca, isla del faro, casco de los veleros |
-| `flatShaded` | Copia de una malla con normal por cara | Rocas (aspecto facetado) |
 
-La normal de un elipsoide no es simplemente la posición escalada: se divide cada componente entre el radio de ese eje, que es la regla para transformar normales con escala no uniforme. Sin eso, la iluminación de los cuerpos alargados se vería incorrecta.
+Dentro de la herramienta, un modelo compuesto se arma con `Mesh::append(pieza, matriz)`, que copia cada pieza ya transformada. Por ejemplo, el faro es un cilindro blanco, dos franjas rojas trasladadas a 4 m y 10 m, un balcón y un techo cónico, todo en un solo archivo `faro.obj`.
 
-## 3. Los objetos de la animación
+### 2.2 El formato de los archivos
 
-### 3.1 El personaje: Brinco (`src/scene/character.cpp`)
+Cada `.obj` empieza con un comentario que dice qué es el modelo y luego tiene tres tipos de líneas:
 
-Brinco es un coquí verde con pañuelo rojo sobre una tabla flotante. Es un diseño original. Se compone de 11 mallas que se crean una sola vez en el constructor de `Character`:
+```text
+v  x y z  r g b      vértice con su color (extensión de OBJ que leen Blender y MeshLab)
+vn nx ny nz          normal
+f  a//na b//nb c//nc triángulo, en sentido antihorario visto desde afuera
+```
 
-| Malla | Piezas | Material |
+Las unidades son metros, +Y es arriba y el frente del modelo mira hacia -Z. El cargador (`src/render/obj_io.cpp`) acepta también caras con coordenadas de textura (`v/t/n`), polígonos de más de 3 lados e índices negativos, así que un modelo hecho en Blender y exportado como OBJ también se puede usar.
+
+### 2.3 Modelos de tamaño unitario
+
+Varios modelos se crearon a tamaño 1 a propósito, para que la escala de cada copia decida su tamaño real:
+
+| Modelo | Tamaño en el archivo | Cómo se usa |
 | --- | --- | --- |
-| `board_` | Elipsoide morado, franja y aleta doradas, dos propulsores metálicos | Brillo especular moderado |
-| `boardGlow_` | Dos discos cian en la salida de los propulsores | Emisivo (no recibe luz) |
-| `torso_` | Elipsoides del cuerpo y la panza, tres manchas, pañuelo (toro y nudo) | Piel (difuso) |
-| `head_` | Cabeza, mandíbula, boca, párpados, mejillas | Piel |
-| `eyes_` | Globos blancos, pupilas y un punto de brillo | Muy brillante (especular fuerte) |
-| `segment_` | Cilindro unitario reutilizado para cada hueso | Piel |
-| `joint_` | Esfera unitaria para hombros, codos, caderas y rodillas | Piel |
-| `hand_`, `foot_` | Palma y tres dedos con almohadillas naranjas | Piel |
-| `scarfTail_` | Puntas del pañuelo que ondean | Piel |
-| `shadow_` | Disco con degradado | Sombra (calcomanía) |
+| `mar` | 1 x 1 m | Escala (1600, 1, 1600) |
+| `parcho_grama` | Esfera de radio 1 | Escala no uniforme (1.5 a 3.6, 0.14, 1.5 a 3.6): queda un parche plano |
+| `islote_1`, `islote_2` | Radio 1 m | Escala uniforme de 5 a 10 |
+| `columna_roca_1`, `_2` | Alto 1, radio 1 | Escala (radio, alto, radio): un modelo da 8 columnas distintas |
+| `meseta_lejana_1`, `_2` | Alto 1, radio 1 | Escala (radio, alto, radio x 1.3) |
+| `segmento` (personajes) | Radio 1, de y = 0 a y = 1 | Escala (grosor, largo del hueso, grosor) en cada cuadro |
+| `articulacion` | Radio 1 | Escala igual al grosor del hueso |
+| `sombra` | Radio 1 | Escala que crece con la altura del personaje |
 
-En cada cuadro `Character::emit` genera unos 27 comandos de dibujo. Los brazos y las piernas no tienen mallas propias: se dibujan con `segment_` y `joint_` estirados y orientados entre dos puntos (`segmentMatrix`). Las posiciones de codos y rodillas salen de la cinemática inversa de dos huesos (`emitLimb`, ley de los cosenos), de modo que los pies se quedan pegados a la tabla aunque el cuerpo se agache o gire. Las puntas del pañuelo se mueven con senos de distinta frecuencia como movimiento secundario.
+## 3. Cómo se colocan los objetos: traslación, rotación y escala
 
-### 3.2 El escenario (`src/scene/world.cpp`)
+### 3.1 La matriz de modelo
 
-El escenario tiene 178 instancias. Las funciones `make...` construyen las mallas de cada tipo de objeto:
+Cada copia de un modelo en la escena es una instancia con su propia matriz de modelo:
 
-| Función | Objeto | Cómo se construye |
+```text
+M = T(posición) * R(ángulos) * S(escala)
+```
+
+Como las matrices se aplican de derecha a izquierda, a cada vértice primero se le aplica la escala (con el modelo todavía en el origen), luego la rotación alrededor de su propio centro y por último la traslación a su lugar en el mundo. Si el orden fuera otro, la rotación giraría el objeto alrededor del origen del mundo y lo movería de sitio. Las funciones `translate`, `rotateX`, `rotateY`, `rotateZ`, `scale` y `fromBasis` están en `src/core/math.hpp`.
+
+Las normales se transforman con la inversa transpuesta de la parte 3x3 de `M` (`normalMatrix`). Esto es necesario cuando la escala no es uniforme: si se aplastara un parche de pasto con la misma matriz que las posiciones, sus normales se inclinarían y la luz se vería mal.
+
+### 3.2 Ejemplos del escenario (`src/scene/world.cpp`)
+
+| Objeto | Transformación | Por qué |
 | --- | --- | --- |
-| `makeMesa` | Meseta de lanzamiento y mesetas lejanas | `loft` de 8 anillos: cima ancha, cintura estrecha, franjas de color tipo estratos |
-| `makeIslet` | Islote flotante | `loft` que termina en punta hacia abajo, con cima de pasto |
-| `makePalm` | Palmera (3 variantes) | 7 cilindros inclinados para el tronco, cocos, 9 hojas en V que caen con una parábola |
-| `makeBush` | Arbusto con flores (3 variantes) | 4 elipsoides verdes y 5 esferas de colores |
-| `makeRuin` | Ruina de piedra (3 variantes) | 2 o 3 bloques rotados apilados y musgo encima |
-| `rock` | Roca (4 variantes) | Esfera deformada con caras planas |
-| `makeHoop` | Aro dorado | Toro con 8 esferas turquesa |
-| `makeCloud` | Nube (3 variantes) | 6 elipsoides blancos |
-| `makeBuoy` | Boya | Cilindros rojos y blancos con una luz amarilla |
-| (en `buildMesa`) | Camino, rampa, arco, banderines, parches de pasto | Cajas y triángulos horneados en pocas mallas |
-| (en `buildLandmarks`) | Columnas de roca, faro, linterna, veleros | `loft`, cilindros y triángulos |
-| `grid` (en `buildSea`) | El mar | Rejilla de 1,600 m por lado con 40 por 40 celdas |
+| Mar | `translate(0, 0, -150) * scale(1600, 1, 1600)` | Un plano unitario se agranda y se centra bajo el recorrido |
+| Losas del camino (20) | `translate(x al azar ±0.12, 120.075, z cada 3 m) * rotateY(±0.04 rad)` y un tinte de 0.88 a 1.06 | Un solo modelo de losa repetido; el giro y el tinte evitan que se vea en serie |
+| Rampa | `translate(0, 120.82, 3) * rotateX(atan2(1.5, 6))` | El modelo es plano; la rotación en X lo inclina 14 grados, el ángulo del salto |
+| Parches de pasto (26) | `translate(x, 120, z) * scale(ancho, 0.14, largo)` | Escala no uniforme: una esfera se vuelve un parche plano |
+| Palmas, arbustos, rocas y ruinas (40) | `translate(p) * rotateY(0 a 360°) * scale(0.5 a 1.5)` | Con 3 palmas, 3 arbustos, 4 rocas y 3 ruinas se llenan 40 lugares sin que se repitan a la vista |
+| Islotes flotantes (9) | `base = translate(p) * rotateY(θ)`; islote: `base * scale(radio)`; palma: `base * translate(0.3r, 0, -0.2r) * scale(0.9)` | Transformación jerárquica: lo que está encima del islote usa su matriz como padre, así flota y gira con él |
+| Aros (3) | `fromBasis` que alinea el eje +Y del aro con la dirección de caída | Rotación construida con una base ortonormal en vez de ángulos |
+| Columnas de roca (8) | `translate(p) * rotateY(θ) * scale(radio, alto, radio)` | Escala no uniforme de un modelo unitario |
+| Mesetas lejanas (5) | `translate(p) * rotateY(θ) * scale(r, alto, 1.3r)` | Igual, con un óvalo |
+| Veleros (4) | `translate(p) * rotateY(θ) * scale(1.5)` compartida por casco y velas | Dos modelos con la misma matriz se mueven como uno |
+| Nubes (22) | `translate(p) * rotateY(θ) * scale(1 a 7)` | Las lejanas se agrandan para que se vean desde el mar |
 
-Cantidad de instancias por grupo:
+Además, en cada cuadro `World::emit` añade dos transformaciones animadas a las instancias que las piden: una rotación pequeña en Z y X que mece palmas, banderines, velas y boyas (`swayAmount`), y una traslación vertical que hace flotar islotes, veleros, boyas y nubes (`floatAmount`). La rotación se aplica del lado derecho (`base * R`), así el objeto se mece alrededor de su propia base; la flotación se aplica del lado izquierdo (`T * base`), así sube y baja en el eje del mundo.
+
+Cantidad de instancias por grupo (225 en total, de 38 modelos del escenario):
 
 | Grupo (función) | Contenido | Instancias |
 | --- | --- | --- |
 | `buildSea` | Mar | 1 |
-| `buildMesa` | Meseta, camino y rampa, arco, banderines, pasto, 12 palmas, 12 arbustos, 12 rocas, 4 ruinas | 45 |
+| `buildMesa` | Meseta, 20 losas, rampa, 2 postes, arco, banderines, 26 parches de pasto, 12 palmas, 12 arbustos, 12 rocas, 4 ruinas | 92 |
 | `buildSkyIslands` | 9 islotes flotantes con palmas, arbustos, rocas y ruinas | 45 |
 | `buildHoops` | 3 aros, uno por sección de trucos | 3 |
 | `buildLandmarks` | 8 columnas de roca con arbusto, 5 mesetas lejanas con palmas, faro (isla, torre, linterna, palma), 4 veleros (casco y velas), 14 boyas | 62 |
 | `buildClouds` | 6 nubes cercanas y 16 lejanas | 22 |
-| Total | | 178 |
 
-Las variantes ("3 palmas", "4 rocas") se generan con semillas distintas y se reutilizan muchas veces. Las 12 palmas de la meseta usan solo 3 mallas, cada una con otra rotación y escala. Esto ahorra memoria y tiempo de inicio.
+### 3.3 Los personajes (`src/scene/character.cpp`)
+
+Hay dos personajes que se escogen al abrir el programa. Los dos son diseños originales:
+
+| | Brinco | Voltio |
+| --- | --- | --- |
+| Qué es | Un coquí verde con pañuelo rojo | Un robot gris con antena y visor |
+| Tabla | Elipsoide morado con propulsores cian | Tabla negra recta con franjas y propulsores naranjas |
+| Material de la piel | Difuso | Metal pintado (especular 0.55) |
+| Material de los ojos | Muy brillante (especular 0.9) | Emisivo: el visor es una pantalla que no recibe sombra |
+| Accesorio con movimiento | Dos puntas del pañuelo, ancladas al torso | Una antena, anclada a la cabeza |
+| Grosor de brazos y piernas | 0.058 m y 0.072 m | 0.050 m y 0.062 m |
+
+Lo que cambia entre personajes está en `CharacterSpec` (función `makeRoster`). Los dos usan el mismo esqueleto, así que las mismas poses y trucos de la línea de tiempo sirven para ambos. En cada cuadro `Character::emit` coloca las piezas con matrices encadenadas:
+
+| Pieza | Matriz | Qué hace |
+| --- | --- | --- |
+| Tabla | `B` (de la línea de tiempo) | Posición y giros de la tabla en el recorrido y los trucos |
+| Torso | `body = B * translate(desplazamiento + respiración) * rotateY * rotateX * rotateZ` | Se agacha, gira y respira sobre la tabla |
+| Cabeza y ojos | `head = body * translate(0, 0.30, -0.02) * rotateY * rotateX * rotateZ` | El cuello es el pivote: la cabeza gira sobre él |
+| Accesorio | `body` o `head` `* translate(anclaje) * rotateY(yaw) * rotateX(pitch) * rotateZ(roll)` | Cada ángulo oscila con un seno: el pañuelo ondea, la antena se bambolea |
+| Brazos y piernas | `segmentMatrix(p0, p1, r)` = rotación que alinea +Y con el hueso, escala (r, largo, r), traslación a p0 | Un solo cilindro unitario se estira y orienta para cada hueso |
+| Hombros, codos, caderas, rodillas | `translate(articulación) * scale(r)` | Esfera unitaria escalada al grosor del hueso |
+| Manos y pies | `fromBasis(x, y, z, muñeca o tobillo)` | Rotación hecha con una base que sigue al antebrazo o a la tabla |
+| Sombra | `translate(x, suelo + 0.03, z) * scale(s, 1, 1.5 s)` | Escala que crece con la altura; el tinte la desvanece |
+
+Las posiciones de codos y rodillas salen de la cinemática inversa de dos huesos (`emitLimb`, ley de los cosenos), de modo que los pies se quedan pegados a la tabla aunque el cuerpo se agache o gire.
 
 ## 4. Cómo se arma la escena en el programa
 
-Hay dos momentos: la construcción, que ocurre una vez, y el armado de cada cuadro.
+Hay dos momentos: la carga, que ocurre una vez, y el armado de cada cuadro.
 
-### 4.1 Construcción (una vez, al iniciar)
+### 4.1 Carga (una vez, al iniciar)
 
-`Scene::Scene()` crea un `World` y un `Character`.
+1. `Scene::Scene()` crea una `ModelLibrary` (`src/scene/model_library.cpp`), que busca la carpeta `assets` (ver `src/core/assets.hpp`: opción `--assets`, variable `BRINCO_ASSETS`, junto al ejecutable o en la carpeta del código fuente).
+2. `World::World()` pide los modelos por nombre (`model("palma_1")`) y llama a `buildSea`, `buildMesa`, `buildSkyIslands`, `buildHoops`, `buildLandmarks` y `buildClouds`, que los colocan con `place(modelo, matriz, material)`.
+3. Se crea un `Character` por cada personaje de `characterRoster()`. Cada uno pide sus 10 piezas en `personajes/<id>/`.
 
-El constructor `World::World()` hace lo siguiente, en orden:
-
-1. Genera las mallas compartidas: 3 palmas, 3 arbustos, 4 rocas y 3 ruinas (`store(make...)`).
-2. Llama a `buildSea`, `buildMesa`, `buildSkyIslands`, `buildHoops`, `buildLandmarks` y `buildClouds`.
-
-Cada función `build...` usa dos ayudantes:
-
-- `store(malla)` guarda la malla en `meshes_` (con `unique_ptr`, para que su dirección no cambie) y devuelve un puntero.
-- `place(malla, matriz, material)` crea una `Instance` con la malla, su matriz base y su material. La instancia puede tener además `floatAmount` (sube y baja, como los islotes, boyas y veleros) y `swayAmount` (se mece, como las palmas, banderines y velas).
+`ModelLibrary::get` lee cada archivo la primera vez que se pide y guarda la malla; las demás veces devuelve la misma. Así, las 12 palmas de la meseta comparten 3 mallas y cada copia es solo una matriz (instanciación). Leer los 58 archivos (1.4 MB) toma una fracción de segundo.
 
 Las posiciones importantes no están puestas a mano al azar. Los aros se colocan en la trayectoria del personaje (`timeline::pathPosition`) en los instantes de `timeline::hoopTimes()` y se orientan según la dirección del movimiento. Los islotes se colocan lejos del eje de caída para que nunca tapen al personaje.
 
@@ -117,21 +165,28 @@ Las posiciones importantes no están puestas a mano al azar. Los aros se colocan
 
 `Scene::build` se llama una vez por cuadro y produce dos cosas: la lista de comandos de dibujo (`DrawCmd`) y las constantes del cuadro (`FrameUniforms`).
 
-1. `World::emit(cmds, t)` recorre las 178 instancias y calcula su matriz final aplicando el balanceo y la flotación del instante `t`. Agrega un comando por instancia.
-2. `Character::emit(cmds, rider, t)` agrega los comandos del personaje según el estado que devuelve la línea de tiempo (`timeline::evaluate`).
+1. `World::emit(cmds, t)` recorre las 225 instancias y calcula su matriz final aplicando el balanceo y la flotación del instante `t`. Agrega un comando por instancia.
+2. `Character::emit(cmds, rider, t)` del personaje elegido agrega sus comandos según el estado que devuelve la línea de tiempo (`timeline::evaluate`).
 3. Se fija la iluminación del cuadro: dirección y color del sol, ambiente del cielo y del suelo, colores del cielo y densidad de la niebla.
 4. Se calcula la cámara: la línea de tiempo da el encuadre del "director" y `CameraRig::apply` le suma el giro y zoom del usuario (la cámara orbital en pausa).
 
-Después, `Engine::tick` (en `src/app/engine.cpp`) entrega esa lista al rasterizador, dibuja las partículas y el HUD.
+Después, `Engine::tick` (en `src/app/engine.cpp`) entrega esa lista al rasterizador, dibuja las partículas y el HUD. En la pantalla de selección de personaje, `Engine` deja el tiempo en 0, gira la cámara alrededor del personaje y dibuja el menú (`drawSelection`).
 
 Como todo depende solo del tiempo `t`, pausar es simplemente dejar de avanzar `t`. La escena se sigue dibujando cada cuadro, por eso la cámara puede girar alrededor del personaje congelado.
 
 ### 4.3 Cómo añadir un objeto nuevo
 
-1. Escriba una función `makeAlgo(semilla)` en `world.cpp` que devuelva una `Mesh` construida con primitivas y `append`. Termine con `m.computeBounds()`.
-2. En la función `build...` que corresponda, guárdela con `store` y colóquela con `place`.
-3. Si debe moverse, asigne `floatAmount` o `swayAmount` a la instancia que devuelve `place`.
-4. Si tiene caras que se ven por ambos lados (hojas, velas), use el material `foliage_`, que desactiva el descarte de caras traseras.
+1. Cree el modelo: escriba su descripción en `tools/modelgen/modelgen.cpp` y llame a `save("escenario/nombre", malla, "descripción")`, o expórtelo desde Blender como OBJ (triangulado, con normales, +Y arriba, -Z adelante).
+2. Guarde el archivo en `assets/models/escenario/nombre.obj`.
+3. En la función `build...` que corresponda, colóquelo con `place(model("nombre"), translate(...) * rotateY(...) * scale(...))`.
+4. Si debe moverse, asigne `floatAmount` o `swayAmount` a la instancia que devuelve `place`.
+5. Si tiene caras que se ven por ambos lados (hojas, velas), use el material `foliage_`, que desactiva el descarte de caras traseras.
+
+### 4.4 Cómo añadir un personaje
+
+1. Cree las 10 piezas en `assets/models/personajes/<id>/` con los mismos nombres y el mismo esqueleto (torso con origen en su centro, cabeza con origen en el cuello, tabla con los propulsores en (±0.27, -0.07, 0.55)).
+2. Añada un `CharacterSpec` en `makeRoster` con su nombre, materiales, color de la estela y accesorios.
+3. Aparece solo en la pantalla de selección y se puede pedir con `--personaje <id>`.
 
 ## 5. Luz
 
@@ -236,9 +291,10 @@ El resultado: la versión final pasó de 55.8 ms a 36.3 ms por cuadro con un hil
 
 | Quiero cambiar... | Archivo | Función o constante |
 | --- | --- | --- |
-| La forma de un objeto del escenario | `src/scene/world.cpp` | `make...` |
+| La forma de un objeto | `assets/models/` (y `tools/modelgen/modelgen.cpp`) | El archivo `.obj` |
 | Dónde aparecen los objetos | `src/scene/world.cpp` | `build...` |
-| El personaje | `src/scene/character.cpp` | `Character::Character` |
+| Los personajes y sus diferencias | `src/scene/character.cpp` | `makeRoster`, `Character::emit` |
+| La pantalla de selección | `src/app/engine.cpp` | `drawSelection` |
 | La luz, el cielo o la niebla | `src/scene/scene.cpp` | `Scene::build` |
 | El sombreado, el agua o los reflejos | `src/render/shading.hpp` | `shadeLit`, `shadeWater`, `skyColor` |
 | La sombra del personaje | `src/scene/character.cpp` | Final de `Character::emit` |
