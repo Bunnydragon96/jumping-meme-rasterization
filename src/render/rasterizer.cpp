@@ -135,10 +135,13 @@ void Rasterizer::processCommand(const DrawCmd& cmd, const FrameUniforms& u, int 
     ShadedVertex* sv = scratch.verts.data();
     for (size_t i = 0; i < vertexCount; ++i) {
         const Vertex& v = mesh.vertices[i];
-        Vec3 wp = cmd.model.point(v.pos);
+        // Model matrix (4x4): the position is a point, so its homogeneous w = 1.
+        Vec4 world = cmd.model * Vec4{v.pos.x, v.pos.y, v.pos.z, 1.0f};
+        Vec3 wp{world.x, world.y, world.z};
         Vec3 n = nm.apply(v.normal);
         Vec3 col = v.color * cmd.material.tint;
         ShadedVertex& o = sv[i];
+        // viewProj = projection * view (4x4): the result is (x, y, z, w) in clip space.
         o.clip = u.viewProj * Vec4{wp.x, wp.y, wp.z, 1.0f};
         o.outcode = computeOutcode(o.clip);
         o.attr[0] = n.x; o.attr[1] = n.y; o.attr[2] = n.z;

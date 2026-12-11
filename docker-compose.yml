@@ -1,41 +1,56 @@
 # Brinco con Docker Compose. Los resultados quedan en la carpeta ./salida.
 #
-#   docker compose build                         compila la imagen (una vez)
+#   docker compose up                            abre el programa; luego http://localhost:6080 en el navegador
 #   docker compose run --rm video                video de Brinco en salida/brinco_brinco.mp4
 #   docker compose run --rm -e PERSONAJE=voltio video   video de Voltio
 #   docker compose run --rm video --from 4 --to 14      solo una parte (opciones extra de brinco)
 #   docker compose run --rm benchmark            perfil de rendimiento en salida/benchmark.csv
 #   docker compose run --rm cuadros              cuadros BMP en salida/cuadros
-#   docker compose --profile ventana run --rm ventana   ventana interactiva (necesita un servidor X)
+#   docker compose run --rm ventana-x11          ventana en un servidor X del equipo (opcional)
 #
 # Detalles para Windows, macOS y Linux: docs/MANUAL_USUARIO.md, seccion 7.
 
 x-brinco: &brinco
   build: .
   image: brinco:1.1
+  init: true
   volumes:
     - ./salida:/salida
   environment:
     PERSONAJE: ${PERSONAJE:-brinco}
 
 services:
+  # Servicio principal: lo unico que arranca con "docker compose up".
+  # El programa corre en una pantalla virtual y se maneja desde el navegador.
+  brinco:
+    <<: *brinco
+    environment:
+      BRINCO_MODO: web
+      BRINCO_PUERTO_PUBLICO: ${PUERTO:-6080}
+    ports:
+      - "127.0.0.1:${PUERTO:-6080}:6080"
+
   video:
     <<: *brinco
+    profiles: ["herramientas"]
     environment:
       PERSONAJE: ${PERSONAJE:-brinco}
       BRINCO_MODO: video
 
   benchmark:
     <<: *brinco
+    profiles: ["herramientas"]
     command: ["--benchmark", "--runs", "3", "--csv", "/salida/benchmark.csv"]
 
   cuadros:
     <<: *brinco
+    profiles: ["herramientas"]
     command: ["--export", "/salida/cuadros"]
 
-  ventana:
+  # Alternativa: ventana nativa con el servidor X del equipo (XQuartz, WSLg, X11).
+  ventana-x11:
     <<: *brinco
-    profiles: ["ventana"]
+    profiles: ["x11"]
     environment:
       PERSONAJE: ${PERSONAJE:-brinco}
       BRINCO_MODO: ventana

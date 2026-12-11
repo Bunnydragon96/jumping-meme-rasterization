@@ -208,6 +208,7 @@ El repositorio incluye una integración continua (`.github/workflows/build.yml`)
 | Linux (Ubuntu 24.04) | GCC 13.3, Clang 18 | 2026-11-10 | Correcto |
 | Linux (Ubuntu 24.04), versión 1.1 con modelos `.obj` y dos personajes | GCC 13.3, Clang 18 | 2026-12-10 | Correcto: sin advertencias; selección de personaje probada en ventana con un servidor X virtual |
 | Docker 29.9 (imagen Ubuntu 24.04) | GCC 13.3 | 2026-12-10 | Correcto: `docker compose build`, video de 630 cuadros a 30 FPS y ventana por X11 |
+| Windows 11, Docker Desktop 29.6 (imagen Ubuntu 24.04) | GCC 13.3 | 2026-12-11 | Correcto: `docker compose build`, video de Brinco (630 cuadros, 30 FPS, 21.0 s) y `docker compose up` con el programa interactivo en el navegador (selección de personaje, pausa, cámara orbital, Esc). Imagen de 1.09 GB |
 | Windows Server 2025 con Visual Studio 2026 (GitHub Actions, x64) | MSVC 19.52 | 2026-12-08 | Correcto: compila sin advertencias, benchmark y exportación funcionan |
 | macOS 26 en Apple Silicon (GitHub Actions) | Apple Clang 21 | 2026-12-08 | Correcto: compila, benchmark y exportación funcionan |
 | Ventana interactiva en la Mac de entrega | Apple Clang | | Pendiente |

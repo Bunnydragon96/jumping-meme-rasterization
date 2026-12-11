@@ -26,11 +26,11 @@ Brinco: animación 3D de 21 s dibujada por un rasterizador por software propio e
 | Johnel | Objetos predefinidos (no generados al ejecutar), colocados con traslación, rotación y escala | Cumplido (58 `.obj`, `src/scene/world.cpp`, manual del desarrollador sección 3) |
 | Johnel | Otro personaje y selección de personajes | Cumplido (Voltio; pantalla de selección, tecla E, `--personaje`) |
 | Johnel | Slide de cómo se crearon y transformaron los objetos | Cumplido (presentación de Slides en claude.ai, slides "modelos" y "transformaciones") |
-| Johnel | Imagen de Docker y docker compose, pasos en el manual del usuario | Cumplido (`Dockerfile`, `docker-compose.yml`, manual del usuario sección 7) |
+| Johnel | Imagen de Docker y docker compose, pasos en el manual del usuario | Cumplido (`Dockerfile`, `docker-compose.yml`, manual del usuario sección 7); `docker compose up` abre el programa interactivo en el navegador |
 
-## Estado actual (2026-12-10)
+## Estado actual (2026-12-11)
 
-Versión 1.1: modelos `.obj`, dos personajes con pantalla de selección y empaque en Docker. Compila sin advertencias con GCC 13 y Clang 18 en Linux. Probados: ventana (selección en un servidor X virtual), benchmark, exportación de ambos personajes, `docker compose build`, video por Docker (630 cuadros a 30 FPS) y ventana por X11 desde el contenedor.
+Versión 1.1: modelos `.obj`, dos personajes con pantalla de selección y empaque en Docker. Compila sin advertencias con GCC 13 y Clang 18 en Linux. Probados: ventana (selección en un servidor X virtual), benchmark, exportación de ambos personajes, `docker compose build`, video por Docker (630 cuadros a 30 FPS) y ventana por X11 desde el contenedor. En Windows 11 (Docker Desktop) también se probaron `docker compose build`, el video de Brinco y `docker compose up`: el programa corre en el contenedor (Xvfb, x11vnc y noVNC) y se maneja en http://localhost:6080 (selección de personaje, pausa, cámara orbital y Esc).
 
 ## Pendientes
 
@@ -38,7 +38,7 @@ Versión 1.1: modelos `.obj`, dos personajes con pantalla de selección y empaqu
 - [x] Compilar en Windows con MSVC (GitHub Actions, 2026-12-08). Falta abrir la ventana en la laptop Windows 11 de Johnel.
 - [ ] Ejecutar `brinco --benchmark --runs 3` en el equipo de entrega y reemplazar las tablas de `docs/RENDIMIENTO.md` (las actuales son de un equipo de 2 núcleos).
 - [ ] Exportar el video final a 30 FPS (`docker compose run --rm video`, o `--export` y ffmpeg).
-- [ ] Probar la ventana de Docker en Windows (WSLg) y macOS (XQuartz).
+- [ ] Probar `docker compose up` con el navegador en macOS. Opcional: la ventana nativa `ventana-x11` (WSLg en Windows, XQuartz en macOS).
 - [ ] Redactar el informe del curso si el profesor lo pide (usar la skill latex-report-rum).
 - [ ] Opcional: SIMD en el sombreador de agua; dividir mallas grandes en la etapa de geometría.
 
@@ -53,7 +53,8 @@ cmake -S . -B build; cmake --build build --config Release   # Windows
 cmake -S . -B build-headless -DBRINCO_BUILD_WINDOW=OFF   # sin SDL, para pruebas rápidas
 ./build/brinco --personaje voltio     # saltar la selección
 cmake --build build --target brinco_modelgen && ./build/brinco_modelgen assets/models   # regenerar los .obj
-docker compose build && docker compose run --rm video    # video en salida/
+docker compose build && docker compose up                # programa interactivo en http://localhost:6080
+docker compose run --rm video                            # video en salida/
 ```
 
 No hay pruebas automáticas. Para verificar un cambio visual: exportar cuadros y revisarlos, o abrir la ventana.
@@ -79,6 +80,7 @@ No hay pruebas automáticas. Para verificar un cambio visual: exportar cuadros y
 - Un `.obj` nuevo va en `assets/models/` y se coloca en `world.cpp` con `place(model("nombre"), translate * rotate * scale)`.
 - Documentos: sin rayas largas, prosa clara, afirmaciones técnicas con fuente verificada.
 - Al añadir un `.cpp`, incluirlo en `add_library(brinco_core ...)` de `CMakeLists.txt`.
+- Presentación de Slides (claude.ai): usar la terminología vista en clase y poner en itálica (`<i>`) las palabras en inglés del texto de los slides. Nombres propios, siglas y código quedan como están. Las notas del orador son texto plano y no admiten itálicas.
 
 ## Bitácora
 
@@ -107,3 +109,14 @@ No hay pruebas automáticas. Para verificar un cambio visual: exportar cuadros y
 - Segundo personaje original, Voltio (robot con antena y visor emisivo), con el mismo esqueleto que Brinco (`CharacterSpec`). Pantalla de selección al abrir la ventana (flechas y Enter; E para volver) y opción `--personaje`.
 - Docker: `Dockerfile` en dos etapas (Ubuntu 24.04, SDL2 del sistema, ffmpeg), `docker-compose.yml` con servicios video, benchmark, cuadros y ventana; pasos en el manual del usuario, sección 7. CI construye la imagen y crea un video.
 - Presentación de Slides en claude.ai actualizada: slides de cómo se crearon los modelos, de traslación, rotación y escala, de los personajes y de Docker.
+
+### 2026-12-11
+
+- Docker probado en Windows 11 (Docker Desktop 29.6.2): `docker compose build` y `docker compose run --rm video` crean `salida/brinco_brinco.mp4` en 9 s (H.264, 540 x 960, 30 FPS, 630 cuadros, 21.0 s, verificado con `ffprobe`).- Corrección en el `Dockerfile`: quita los `\r` de `docker/brinco-docker.sh`. Con `core.autocrlf=true` (Git en Windows) el script queda con finales de línea CRLF y el contenedor falla porque `#!/bin/sh\r` no existe.
+- El primer `docker pull ubuntu:24.04` falló con un error de red pasajero (EOF desde el CDN de Docker); al reintentar funcionó.
+- README: instrucciones de Docker Compose más completas (requisitos, pasos, dónde quedan los resultados).
+- Presentación de Slides: slide final "Cómo correrlo con Docker" (tres pasos).
+- Coordenadas homogéneas explícitas: `Mat4::point` y `Mat4::dir`, y la etapa de vértices de `Rasterizer::processCommand`, escriben la w a la vista: `Vec4{x, y, z, 1}` en los puntos y `Vec4{x, y, z, 0}` en las direcciones (antes `point` sumaba la traslación sin escribir w). Verificado en Docker (GCC 13, `--export --no-hud`): los 630 cuadros de Brinco y de Voltio tienen el mismo hash antes y después. Explicado en `docs/MANUAL_DESARROLLADOR.md`, sección 3.1.
+- `docker compose up` ahora corre el programa interactivo. El servicio `brinco` (el único sin perfil) arranca en el contenedor una pantalla virtual (Xvfb 600x1080), la comparte con x11vnc (solo dentro del contenedor) y la publica con websockify y noVNC en `127.0.0.1:6080`; `index.html` redirige a `vnc.html?autoconnect=1&resize=scale`. Modo `web` de `docker/brinco-docker.sh`. `video`, `benchmark` y `cuadros` pasaron al perfil `herramientas` (siguen funcionando con `docker compose run --rm ...`); la ventana con servidor X se llama `ventana-x11` (perfil `x11`). Imagen: 1.09 GB (antes 752 MB). Probado en Windows 11 con el navegador integrado: selección de Voltio, Enter, pausa, cámara orbital, Esc (el contenedor termina con código 0, `docker compose stop` en menos de 1 s), HUD en 30.0 / 30 FPS. La imagen llega al navegador por VNC y puede saltar cuadros; la animación se calcula a 30 FPS. Los eventos de teclado muy cortos no mueven la cámara porque el orbitar lee la tecla mantenida cuadro a cuadro (en una prueba automática hay que mantenerla unos 0.9 s).
+- Presentación: slides de Docker actualizados (`docker compose up` y el navegador).
+- Presentación: terminología de clase (buffer de profundidad, volumen de recorte, instancias, sombreado de Phong, matrices homogéneas) y palabras en inglés en itálica (tiles, binning, frustum, render, buffer). Se corrigió el dato de la portada: 225 instancias de 38 modelos, no 178 objetos.

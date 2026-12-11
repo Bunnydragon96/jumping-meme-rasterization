@@ -90,6 +90,21 @@ Como las matrices se aplican de derecha a izquierda, a cada vértice primero se 
 
 Las normales se transforman con la inversa transpuesta de la parte 3x3 de `M` (`normalMatrix`). Esto es necesario cuando la escala no es uniforme: si se aplastara un parche de pasto con la misma matriz que las posiciones, sus normales se inclinarían y la luz se vería mal.
 
+#### Coordenadas homogéneas: w = 1 en puntos y w = 0 en direcciones
+
+Las matrices son homogéneas, de 4x4. Para que la traslación también sea una multiplicación, un punto se escribe con cuatro coordenadas, `(x, y, z, 1)`, y una dirección con `(x, y, z, 0)`. La cuarta coordenada, w, multiplica la última columna de la matriz, que es la que guarda la traslación:
+
+```text
+[ Sx  0   0   Tx ]   [x]   [ Sx*x + Tx ]
+[ 0   Sy  0   Ty ] * [y] = [ Sy*y + Ty ]
+[ 0   0   Sz  Tz ]   [z]   [ Sz*z + Tz ]
+[ 0   0   0   1  ]   [1]   [     1     ]
+```
+
+Con w = 1 (un punto) se suma la traslación. Con w = 0 (una dirección) no se suma, porque trasladar una dirección no la cambia. En el código, `Mat4::point` escribe el punto como `Vec4{x, y, z, 1}` y `Mat4::dir` escribe la dirección como `Vec4{x, y, z, 0}`; ambas multiplican con `Mat4 * Vec4` (`src/core/math.hpp`). Las matrices de modelo y de cámara son afines (su última fila es `0 0 0 1`), así que después de multiplicar w sigue valiendo 1.
+
+En la etapa de vértices, `Rasterizer::processCommand` multiplica la posición `(x, y, z, 1)` por la matriz de modelo y el resultado, también con w = 1, por `viewProj` (la matriz de proyección por la de cámara). Eso da las coordenadas de recorte `(x, y, z, w)`. Aquí w ya no es 1: la matriz de perspectiva copia la profundidad a w, el recorte usa los planos `-w <= x, y, z <= w` y después el rasterizador divide entre w.
+
 ### 3.2 Ejemplos del escenario (`src/scene/world.cpp`)
 
 | Objeto | Transformación | Por qué |

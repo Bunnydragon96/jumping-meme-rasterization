@@ -37,14 +37,17 @@ cmake --build build --config Release
 .\build\Release\brinco.exe
 ```
 
-Con Docker, sin instalar compilador (crea el video en `salida/`):
+Con Docker Compose, sin instalar compilador ni SDL2. Necesita Docker Desktop (Windows 11 o macOS) o Docker Engine con el complemento Compose (Linux); `docker compose version` comprueba que está instalado. Desde la carpeta del proyecto:
 
 ```bash
-docker compose build
-docker compose run --rm video                        # Brinco
-docker compose run --rm -e PERSONAJE=voltio video    # Voltio
-docker compose run --rm benchmark                    # perfil de rendimiento
+docker compose build                                 # una sola vez: crea la imagen brinco:1.1
+docker compose up                                    # abre el programa; luego abra http://localhost:6080
+docker compose run --rm video                        # video de Brinco en salida/brinco_brinco.mp4
+docker compose run --rm -e PERSONAJE=voltio video    # video de Voltio en salida/brinco_voltio.mp4
+docker compose run --rm benchmark                    # perfil de rendimiento en salida/benchmark.csv
 ```
+
+La primera vez, `docker compose build` tarda unos minutos porque descarga Ubuntu 24.04. `docker compose up` corre el programa dentro del contenedor, en una pantalla virtual, y lo muestra en el navegador: abra <http://localhost:6080> y use las mismas teclas de la tabla de abajo (haga clic en la imagen primero para que reciba el teclado). Esc o Ctrl+C en la terminal cierran el programa. No hace falta instalar un servidor X. Los resultados del video y del perfil quedan en la carpeta `salida/`, que se crea sola.
 
 Los pasos detallados de instalación están en el [manual del administrador](docs/MANUAL_ADMINISTRADOR.md) y los de Docker en el [manual del usuario](docs/MANUAL_USUARIO.md#7-ejecutar-con-docker).
 
@@ -79,7 +82,7 @@ La lista completa está en el [manual del usuario](docs/MANUAL_USUARIO.md).
 brinco-rasterizer/
 ├── CMakeLists.txt          Compilación para macOS y Windows
 ├── Dockerfile              Imagen de Docker (compila y empaca el programa)
-├── docker-compose.yml      Servicios: video, benchmark, cuadros y ventana
+├── docker-compose.yml      Servicios: brinco (navegador), video, benchmark, cuadros y ventana-x11
 ├── README.md               Este archivo
 ├── CLAUDE.md               Bitácora de progreso del proyecto
 ├── docs/

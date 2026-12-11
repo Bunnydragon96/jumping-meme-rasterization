@@ -138,7 +138,7 @@ Para exportar la animación de Voltio, añada `--personaje voltio`. Para exporta
 
 ## 7. Ejecutar con Docker
 
-Docker permite usar Brinco sin instalar un compilador ni SDL2: la imagen ya trae el programa compilado, los modelos y ffmpeg. Es la forma más fácil de crear el video o medir el rendimiento. Para ver la animación en ventana, el ejecutable normal (secciones 2 a 5) sigue siendo lo más cómodo en Windows y macOS.
+Docker permite usar Brinco sin instalar un compilador ni SDL2: la imagen ya trae el programa compilado, los modelos, ffmpeg y una pantalla virtual. Con `docker compose up` el programa corre dentro del contenedor y se maneja desde el navegador, con las mismas teclas de la sección 4; también sirve para crear el video o medir el rendimiento. El ejecutable normal (secciones 2 a 5) sigue siendo la forma más fluida de verlo en Windows y macOS.
 
 ### 7.1 Requisitos
 
@@ -155,7 +155,19 @@ docker compose build
 
 Esto compila Brinco dentro de un contenedor de Ubuntu 24.04 y crea la imagen `brinco:1.1`. La primera vez tarda unos minutos porque descarga Ubuntu; las siguientes es casi inmediato. Repítalo solo si cambia el código o los modelos.
 
-### 7.3 Usar la imagen
+### 7.3 Abrir el programa y manejarlo desde el navegador
+
+```bash
+docker compose up
+```
+
+Cuando la terminal muestre "Brinco listo", abra <http://localhost:6080> en el navegador. Aparece la pantalla de selección de personaje; haga clic una vez sobre la imagen para que reciba el teclado y use las teclas de la sección 4 (flechas y Enter para elegir, Espacio para pausar, flechas, A, D, W, S, Z y X para mover la cámara en pausa, F para llenar la pantalla virtual). Para cerrar, presione Esc en el programa o Ctrl+C en la terminal.
+
+Cómo funciona: dentro del contenedor, el programa dibuja en una pantalla virtual (Xvfb); x11vnc la comparte y noVNC la muestra en una página web. Por eso no hace falta instalar un servidor X en Windows ni en macOS. El programa calcula la animación a 30 FPS dentro del contenedor, pero la imagen llega al navegador por VNC, que comprime y puede saltar cuadros; para ver la fluidez real use el ejecutable normal o el video.
+
+El puerto 6080 solo se abre en su propio equipo (`127.0.0.1`), no en la red. Si está ocupado, use otro: `PUERTO=8080 docker compose up` en macOS y Linux, o `$env:PUERTO=8080; docker compose up` en PowerShell, y abra <http://localhost:8080>.
+
+### 7.4 Video, perfil de rendimiento y cuadros
 
 Todos los resultados aparecen en la carpeta `salida` del proyecto, que se crea sola.
 
@@ -172,19 +184,19 @@ Todos los resultados aparecen en la carpeta `salida` del proyecto, que se crea s
 
 En Linux, los archivos de `salida` pertenecen al usuario `root`. Si quiere que sean suyos, añada `--user "$(id -u):$(id -g)"` después de `run`.
 
-### 7.4 Ventana interactiva desde Docker (opcional)
+### 7.5 Ventana nativa desde Docker (opcional)
 
-El contenedor puede abrir la ventana si el sistema tiene un servidor X. La pantalla de selección, la pausa y la cámara funcionan igual. Como la imagen no usa la tarjeta de video, SDL2 dibuja en modo de software.
+Si el sistema ya tiene un servidor X, el contenedor puede abrir una ventana propia en lugar de usar el navegador. Es más fluida, pero cada sistema necesita su servidor X. Como la imagen no usa la tarjeta de video, SDL2 dibuja en modo de software.
 
 | Sistema | Pasos |
 | --- | --- |
-| Linux | `xhost +local:docker` y luego `docker compose --profile ventana run --rm ventana` |
-| Windows 11 (WSL 2) | Abra una terminal de Ubuntu en WSL (WSLg ya trae servidor X), entre a la carpeta del proyecto y ejecute `docker compose --profile ventana run --rm ventana` |
-| macOS | Instale XQuartz, active en sus preferencias "Permitir conexiones de clientes de red", reinicie XQuartz, ejecute `xhost +localhost` y luego `docker compose --profile ventana run --rm ventana` |
+| Linux | `xhost +local:docker` y luego `docker compose run --rm ventana-x11` |
+| Windows 11 (WSL 2) | Abra una terminal de Ubuntu en WSL (WSLg ya trae servidor X), entre a la carpeta del proyecto y ejecute `docker compose run --rm ventana-x11` |
+| macOS | Instale XQuartz, active en sus preferencias "Permitir conexiones de clientes de red", reinicie XQuartz, ejecute `xhost +localhost` y luego `docker compose run --rm ventana-x11` |
 
-Para empezar directamente con un personaje: `docker compose --profile ventana run --rm ventana --personaje voltio`.
+Para empezar directamente con un personaje: `docker compose run --rm ventana-x11 --personaje voltio`.
 
-### 7.5 Sin Docker Compose
+### 7.6 Sin Docker Compose
 
 Los mismos pasos con `docker` solo:
 
@@ -219,6 +231,8 @@ En PowerShell de Windows, cambie `$PWD/salida` por `${PWD}/salida`.
 | No aparece el panel de rendimiento | Presione Tab (en la pantalla de selección no se muestra) |
 | "No se encontro la carpeta 'assets'" | El programa no encuentra los modelos. Ponga la carpeta `assets` junto al ejecutable o ábralo con `--assets RUTA/assets` |
 | Docker: "Cannot connect to the Docker daemon" | Abra Docker Desktop y espere a que diga que está en ejecución |
-| Docker: la ventana no abre ("No se pudo iniciar SDL") | Falta el servidor X o el permiso. Revise la sección 7.4; para el video y el benchmark no hace falta ventana |
+| Docker: `ventana-x11` no abre ("No se pudo iniciar SDL") | Falta el servidor X o el permiso. Revise la sección 7.5, o use `docker compose up` y el navegador (sección 7.3), que no necesita servidor X |
+| Docker: <http://localhost:6080> no responde | Espere a que la terminal muestre "Brinco listo". Si el puerto 6080 está ocupado, `docker compose up` falla al arrancar: use otro puerto con la variable `PUERTO` (sección 7.3) |
+| Docker: el navegador muestra la imagen pero las teclas no hacen nada | Haga clic una vez sobre la imagen para darle el foco |
 | La tecla N no hace nada | Solo funciona en pausa |
 | No encuentro la captura de pantalla | Se guarda en la carpeta desde la que se abrió el programa. Si lo abrió con doble clic en macOS, suele ser su carpeta personal |

@@ -104,18 +104,20 @@ struct Mat4 {
                 m[3] * v.x + m[7] * v.y + m[11] * v.z + m[15] * v.w};
     }
 
-    // Transforms a point (w = 1), assuming an affine matrix.
+    // Transforms a point. A point is written as (x, y, z, 1): with w = 1 the
+    // translation column (m[12], m[13], m[14]) is added to the result.
+    // The matrices used here are affine (last row 0 0 0 1), so the resulting
+    // w is 1 again and only x, y, z are returned.
     Vec3 point(const Vec3& p) const {
-        return {m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12],
-                m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13],
-                m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14]};
+        Vec4 r = *this * Vec4{p.x, p.y, p.z, 1.0f};
+        return {r.x, r.y, r.z};
     }
 
-    // Transforms a direction (w = 0).
+    // Transforms a direction. A direction is written as (x, y, z, 0): with
+    // w = 0 the translation column is multiplied by 0, so it has no effect.
     Vec3 dir(const Vec3& d) const {
-        return {m[0] * d.x + m[4] * d.y + m[8] * d.z,
-                m[1] * d.x + m[5] * d.y + m[9] * d.z,
-                m[2] * d.x + m[6] * d.y + m[10] * d.z};
+        Vec4 r = *this * Vec4{d.x, d.y, d.z, 0.0f};
+        return {r.x, r.y, r.z};
     }
 
     Vec3 translation() const { return {m[12], m[13], m[14]}; }
