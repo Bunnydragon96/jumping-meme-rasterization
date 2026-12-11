@@ -20,7 +20,7 @@ El benchmark renderiza la animación completa, 629 cuadros con el paso fijo de 1
 | Compilador | GCC 13.3, modo Release (`-O3`) |
 | Resolución | 540 por 960 píxeles (518,400 píxeles) |
 | Tile | 64 por 64 píxeles (135 tiles) |
-| Escena | 178 instancias, 74,047 triángulos en total |
+| Escena | 178 instancias, 74,047 triángulos en total (versión 1.0; la 1.1 tiene 225 instancias y 72,037 triángulos porque el camino ahora son 20 copias de una losa) |
 | Comando | `brinco --benchmark --runs 2` |
 
 ## 3. Dónde se gasta el tiempo

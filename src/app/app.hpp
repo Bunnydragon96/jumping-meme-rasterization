@@ -13,6 +13,10 @@ struct AppOptions {
     bool startPaused = false;
     bool frustumCulling = true;
 
+    // Rider: index into characterRoster(). -1 = show the selection screen in
+    // the window (the headless modes then use the first rider).
+    int character = -1;
+
     // Benchmark mode.
     bool benchmark = false;
     std::string csvPath = "benchmark.csv";

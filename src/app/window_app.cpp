@@ -62,6 +62,12 @@ int runWindow(const AppOptions& options) {
     engine.showHud = options.showHud;
     engine.paused = options.startPaused;
     engine.frustumCulling = options.frustumCulling;
+    if (options.character >= 0) {
+        engine.setCharacter(options.character);
+    } else {
+        engine.beginSelection();  // start on the character selection screen
+        engine.showHud = false;
+    }
 
     std::printf("Brinco en ejecucion: %dx%d, %d hilo(s), limite de %d FPS. Presione H para ver los controles.\n",
                 width, height, engine.threads(), Engine::kTargetFps);
@@ -85,10 +91,33 @@ int runWindow(const AppOptions& options) {
             if (e.type == SDL_QUIT) running = false;
             if (e.type != SDL_KEYDOWN || e.key.repeat) continue;
             const bool shift = (e.key.keysym.mod & KMOD_SHIFT) != 0;
+            if (engine.selecting()) {
+                // Selection screen: only choosing, starting and quitting.
+                switch (e.key.keysym.sym) {
+                    case SDLK_ESCAPE: running = false; break;
+                    case SDLK_LEFT: case SDLK_a: engine.cycleCharacter(-1); break;
+                    case SDLK_RIGHT: case SDLK_d: engine.cycleCharacter(1); break;
+                    case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE:
+                        engine.confirmSelection();
+                        engine.showHud = options.showHud;
+                        break;
+                    case SDLK_f: case SDLK_F11:
+                        fullscreen = !fullscreen;
+                        SDL_SetWindowFullscreen(window, fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+                        break;
+                    default: break;
+                }
+                continue;
+            }
             switch (e.key.keysym.sym) {
                 case SDLK_ESCAPE: running = false; break;
                 case SDLK_SPACE: engine.paused = !engine.paused; break;
                 case SDLK_r: engine.restart(); break;
+                case SDLK_e:
+                    engine.showHelp = false;
+                    engine.showHud = false;
+                    engine.beginSelection();
+                    break;
                 case SDLK_n: if (engine.paused) engine.stepOneFrame(); break;
                 case SDLK_c: engine.camera().resetUser(); break;
                 case SDLK_h: case SDLK_F1: engine.showHelp = !engine.showHelp; break;
@@ -130,7 +159,7 @@ int runWindow(const AppOptions& options) {
         }
 
         // Orbit camera: only while paused, as in a photo mode.
-        if (engine.paused) {
+        if (engine.paused && !engine.selecting()) {
             const Uint8* keys = SDL_GetKeyboardState(nullptr);
             float az = 0.0f, el = 0.0f;
             if (keys[SDL_SCANCODE_LEFT] || keys[SDL_SCANCODE_A]) az -= 1.0f;

@@ -1,4 +1,4 @@
-#include "render/primitives.hpp"
+#include "primitives.hpp"
 
 #include <utility>
 

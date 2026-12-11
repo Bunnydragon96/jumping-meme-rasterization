@@ -9,7 +9,7 @@ El programa se divide en cinco módulos con dependencias en una sola dirección.
 | Módulo | Responsabilidad | Archivos principales |
 | --- | --- | --- |
 | `core` | Vectores y matrices, grupo de hilos, perfilador | `math.hpp`, `thread_pool.*`, `profiler.*` |
-| `render` | Mallas, primitivas, rasterizador, sombreado, partículas, HUD, imágenes BMP | `rasterizer.*`, `shading.hpp`, `primitives.*`, `mesh.*`, `particle_renderer.*`, `hud.*`, `image_io.*` |
+| `render` | Mallas, lector OBJ, rasterizador, sombreado, partículas, HUD, imágenes BMP | `rasterizer.*`, `shading.hpp`, `obj_io.*`, `mesh.*`, `particle_renderer.*`, `hud.*`, `image_io.*` |
 | `anim` | Coreografía en función del tiempo | `timeline.*` |
 | `scene` | Personaje, escenario, simulación de partículas, cámara | `character.*`, `world.*`, `particles.*`, `camera.hpp`, `scene.*` |
 | `app` | Motor que une todo, ventana, benchmark, exportación | `engine.*`, `window_app.cpp`, `headless.cpp` |
@@ -77,9 +77,9 @@ Ambos sombreadores aplican niebla exponencial por distancia hacia el color del h
 
 Las partículas (estela de los propulsores, polvo, destellos de los trucos, salpicadura y espuma) se simulan en la CPU en `src/scene/particles.cpp` y se dibujan en `src/render/particle_renderer.cpp` como discos orientados a la cámara, con prueba de profundidad contra el z-buffer y mezcla alfa o aditiva. La pantalla se divide en franjas horizontales que se procesan en paralelo; cada franja recorre las partículas en el mismo orden, así que la imagen no depende de la cantidad de hilos.
 
-## 4. Modelos procedurales
+## 4. Modelos
 
-No hay archivos de modelos. `src/render/primitives.cpp` genera cajas, esferas, elipsoides, cilindros y conos, toros, rejillas, discos, rocas (esferas deformadas con sombreado plano) y columnas rocosas (`loft`, que apila anillos elípticos con irregularidad aleatoria). Los modelos compuestos se construyen uniendo primitivas transformadas en una sola malla con `Mesh::append`, lo que reduce la cantidad de comandos de dibujo. Los objetos que se repiten, como palmas, arbustos, rocas y boyas, comparten una malla y cambian solo la matriz de modelo. Un generador de números pseudoaleatorios con semilla fija garantiza que la escena sea idéntica en cada ejecución.
+Los modelos son archivos Wavefront OBJ en `assets/models/`, con color por vértice (`v x y z r g b`) y normales. `src/render/obj_io.cpp` los lee y `src/scene/model_library.cpp` guarda cada uno una sola vez; el programa no genera geometría al ejecutarse. Los archivos se crearon con la herramienta `tools/modelgen` (fuera del programa), que une formas básicas transformadas (cajas, esferas, elipsoides, cilindros, toros, rejillas, discos, rocas y `loft`) en una malla por modelo. Los objetos que se repiten, como palmas, arbustos, rocas, losas y boyas, comparten un modelo y cada copia cambia solo su matriz de modelo T * R * S. Las posiciones aleatorias usan semillas fijas, así que la escena es idéntica en cada ejecución. El detalle de cada transformación está en el manual del desarrollador, sección 3.
 
 ## 5. Personaje y animación
 

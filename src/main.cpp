@@ -2,9 +2,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <string>
 
 #include "app/app.hpp"
+#include "core/assets.hpp"
+#include "scene/character.hpp"
 
 namespace {
 
@@ -23,7 +26,9 @@ void printUsage() {
         "  --tile N              Lado del tile del rasterizador en pixeles (por defecto 64)\n"
         "  --no-cull             Desactiva el culling de frustum (para comparar)\n"
         "  --no-hud              Oculta el panel de rendimiento\n"
-        "  --paused              Inicia la ventana en pausa\n\n"
+        "  --paused              Inicia la ventana en pausa\n"
+        "  --personaje NOMBRE    brinco o voltio; en la ventana omite la pantalla de seleccion\n"
+        "  --assets CARPETA      Carpeta con los modelos .obj (por defecto se busca sola)\n\n"
         "Opciones del benchmark:\n"
         "  --csv ARCHIVO         Archivo CSV de resultados (por defecto benchmark.csv)\n"
         "  --runs N              Repeticiones por configuracion; se reporta la mejor\n\n"
@@ -42,8 +47,11 @@ bool parseInt(const char* text, int minValue, int maxValue, int* out) {
 
 }  // namespace
 
+int run(const tr::AppOptions& opt);
+
 int main(int argc, char** argv) {
     tr::AppOptions opt;
+    tr::assets::setExecutablePath(argc > 0 ? argv[0] : nullptr);
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -81,6 +89,15 @@ int main(int argc, char** argv) {
             opt.showHud = false;
         } else if (arg == "--paused") {
             opt.startPaused = true;
+        } else if (arg == "--personaje" || arg == "--character") {
+            const char* value = needValue("--personaje");
+            opt.character = tr::findCharacter(value);
+            if (opt.character < 0) {
+                std::fprintf(stderr, "Personaje desconocido: '%s' (opciones: brinco, voltio)\n", value);
+                return 2;
+            }
+        } else if (arg == "--assets") {
+            tr::assets::setOverride(needValue("--assets"));
         } else if (arg == "--benchmark") {
             opt.benchmark = true;
         } else if (arg == "--csv") {
@@ -98,6 +115,16 @@ int main(int argc, char** argv) {
         }
     }
 
+    try {
+        return run(opt);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "Error: %s\n", e.what());
+        return 1;
+    }
+}
+
+int run(const tr::AppOptions& options) {
+    tr::AppOptions opt = options;
     if (opt.benchmark) return tr::runBenchmark(opt);
     if (!opt.exportDir.empty()) {
         opt.showHud = false;  // exported frames are always clean

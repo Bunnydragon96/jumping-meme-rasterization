@@ -25,9 +25,36 @@ void Engine::restart() {
     scene_.reset();
 }
 
+void Engine::beginSelection() {
+    restart();
+    paused = false;
+    selecting_ = true;
+    selectClock_ = 0.0f;
+    camera_.resetUser();
+}
+
+void Engine::confirmSelection() {
+    selecting_ = false;
+    scene_.characterClock = 0.0f;
+    camera_.resetUser();
+    restart();
+}
+
+void Engine::cycleCharacter(int delta) {
+    const int n = int(characterRoster().size());
+    scene_.setCharacter(((scene_.characterIndex() + delta) % n + n) % n);
+}
+
 void Engine::tick(float dt) {
     profiler_.beginFrame();
-    {
+    if (selecting_) {
+        // Turntable: time stays at 0, the rider idles and the camera circles it.
+        ScopedTimer timer(profiler_, Stage::Update);
+        selectClock_ += dt;
+        scene_.characterClock = selectClock_;
+        scene_.update(0.0f);
+        camera_.orbit(30.0f * dt, 0.0f);
+    } else {
         ScopedTimer timer(profiler_, Stage::Update);
         if (!paused || pendingStep_) {
             time_ += pendingStep_ ? kFrameTime : dt * timeScale;
@@ -52,9 +79,43 @@ void Engine::tick(float dt) {
     }
     {
         ScopedTimer timer(profiler_, Stage::Overlay);
-        hud::fade(fb_, Vec3(1.0f), timeline::loopFade(time_));
-        drawOverlay();
+        if (selecting_) {
+            drawSelection();
+        } else {
+            hud::fade(fb_, Vec3(1.0f), timeline::loopFade(time_));
+            drawOverlay();
+        }
     }
+}
+
+void Engine::drawSelection() {
+    const Vec3 white{1, 1, 1}, yellow{1.0f, 0.86f, 0.3f};
+    const int W = fb_.width, H = fb_.height;
+    auto centered = [&](int y, const std::string& text, int size, const Vec3& color) {
+        hud::drawText(fb_, (W - hud::textWidth(text, size)) / 2, y, text, size, color);
+    };
+
+    hud::fillRect(fb_, 0, 40, W, 70, Vec3(0.0f), 0.45f);
+    centered(52, "ELIGE TU PERSONAJE", 4, yellow);
+    centered(84, "BRINCO - COMP 4046", 2, white);
+
+    const auto& roster = characterRoster();
+    const CharacterSpec& spec = roster[size_t(scene_.characterIndex())];
+    const int boxY = H - 250;
+    hud::fillRect(fb_, 30, boxY, W - 60, 190, Vec3(0.0f), 0.5f);
+    const std::string name = "- " + spec.name + " -";
+    centered(boxY + 18, name, 7, yellow);
+    centered(boxY + 70, spec.description, 3, white);
+
+    // One marker per rider; the selected one is filled.
+    const int dot = 14, gap = 12, total = int(roster.size()) * (dot + gap) - gap;
+    for (size_t i = 0; i < roster.size(); ++i) {
+        int x = (W - total) / 2 + int(i) * (dot + gap);
+        bool on = int(i) == scene_.characterIndex();
+        hud::fillRect(fb_, x, boxY + 104, dot, dot, on ? yellow : white, on ? 1.0f : 0.35f);
+    }
+    centered(boxY + 134, "FLECHAS IZQ / DER: CAMBIAR", 2, white);
+    centered(boxY + 152, "ENTER O ESPACIO: COMENZAR", 2, yellow);
 }
 
 void Engine::drawOverlay() {
@@ -82,6 +143,7 @@ void Engine::drawOverlay() {
                                "C           CENTRAR CAMARA",
                                "N           AVANZAR UN CUADRO",
                                "R           REINICIAR ANIMACION",
+                               "E           ELEGIR OTRO PERSONAJE",
                                "- / =       VELOCIDAD DE REPRODUCCION",
                                "1 2 3 4     VISTA: FINAL NORMALES Z HILOS",
                                "T / MAYUS+T MAS / MENOS HILOS",
@@ -128,8 +190,8 @@ void Engine::drawOverlay() {
     float progress = time_ / timeline::kDuration;
     hud::fillRect(fb_, 12, H - 18, W - 24, 6, Vec3(0.0f), 0.45f);
     hud::fillRect(fb_, 12, H - 18, int(float(W - 24) * progress), 6, yellow, 0.95f);
-    std::snprintf(text, sizeof(text), "T %.1f / %.0f S   X%.2f%s", time_, timeline::kDuration, timeScale,
-                  frustumCulling ? "" : "   SIN CULLING");
+    std::snprintf(text, sizeof(text), "%s   T %.1f / %.0f S   X%.2f%s", scene_.character().spec().name.c_str(),
+                  time_, timeline::kDuration, timeScale, frustumCulling ? "" : "   SIN CULLING");
     hud::drawText(fb_, 12, H - 34, text, 2, white);
 
     const char* viewNames[] = {"", "VISTA: NORMALES", "VISTA: PROFUNDIDAD", "VISTA: TILES POR HILO"};

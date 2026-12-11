@@ -1,5 +1,6 @@
 // headless.cpp - Benchmark and frame export. Neither needs a window, so they
 // also work over SSH or on machines without a display.
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -68,6 +69,7 @@ RunResult measure(Engine& engine, int threads) {
 
 int runBenchmark(const AppOptions& options) {
     Engine engine(options.engine);
+    engine.setCharacter(std::max(0, options.character));
     engine.frustumCulling = options.frustumCulling;
 
     const int hw = ThreadPool::hardwareThreads();
@@ -82,8 +84,9 @@ int runBenchmark(const AppOptions& options) {
     std::printf("Brinco - benchmark del rasterizador\n");
     std::printf("Resolucion %dx%d, tile %d px, %d hilos de hardware, culling %s\n", options.engine.width,
                 options.engine.height, options.engine.tileSize, hw, options.frustumCulling ? "activo" : "inactivo");
-    std::printf("Escena: %zu instancias, %zu triangulos en total\n", engine.scene().world().instanceCount(),
-                engine.scene().world().triangleCount());
+    std::printf("Escena: %zu instancias de %zu modelos .obj, %zu triangulos en total. Personaje: %s\n",
+                engine.scene().world().instanceCount(), engine.scene().models().loadedCount(),
+                engine.scene().world().triangleCount(), engine.scene().character().spec().name.c_str());
     std::printf("Cada corrida renderiza la animacion completa (%d cuadros) sin limite de velocidad.\n\n",
                 int(timeline::kDuration * Engine::kTargetFps) - 1);
 
@@ -144,6 +147,7 @@ int runBenchmark(const AppOptions& options) {
 
 int runExport(const AppOptions& options) {
     Engine engine(options.engine);
+    engine.setCharacter(std::max(0, options.character));
     engine.showHud = options.showHud;
     engine.frustumCulling = options.frustumCulling;
     engine.restart();
@@ -154,8 +158,8 @@ int runExport(const AppOptions& options) {
     const float end = std::min(options.exportEnd, timeline::kDuration - Engine::kFrameTime);
     const int lastFrame = int(end * Engine::kTargetFps + 0.5f);
     const int firstFrame = int(std::max(0.0f, options.exportStart) * Engine::kTargetFps + 0.5f);
-    std::printf("Exportando cuadros %d a %d (%d FPS) en '%s'\n", firstFrame, lastFrame, Engine::kTargetFps,
-                options.exportDir.c_str());
+    std::printf("Exportando cuadros %d a %d (%d FPS) de %s en '%s'\n", firstFrame, lastFrame, Engine::kTargetFps,
+                engine.scene().character().spec().name.c_str(), options.exportDir.c_str());
 
     int written = 0;
     for (int frame = 0; frame <= lastFrame; ++frame) {

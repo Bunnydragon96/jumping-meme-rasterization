@@ -34,6 +34,15 @@ public:
     void tick(float dt);
 
     void restart();
+
+    // Character selection screen: the animation waits at t = 0 while the
+    // camera circles the rider. confirmSelection() starts the animation.
+    void beginSelection();
+    void confirmSelection();
+    void cycleCharacter(int delta);
+    void setCharacter(int index) { scene_.setCharacter(index); }
+    int character() const { return scene_.characterIndex(); }
+    bool selecting() const { return selecting_; }
     void stepOneFrame() { pendingStep_ = true; }  // advance one frame while paused
     void setThreads(int threads);
     int threads() const { return pool_->size(); }
@@ -56,6 +65,7 @@ public:
 
 private:
     void drawOverlay();
+    void drawSelection();
 
     EngineConfig config_;
     Profiler profiler_;
@@ -68,6 +78,8 @@ private:
     FrameUniforms uniforms_;
     float time_ = 0.0f;
     bool pendingStep_ = false;
+    bool selecting_ = false;
+    float selectClock_ = 0.0f;
 };
 
 }  // namespace tr

@@ -13,7 +13,24 @@ Brinco muestra una animación 3D de 21 segundos que se repite de forma continua.
 | macOS | `./build/brinco` |
 | Windows 11 | `.\build\Release\brinco.exe` |
 
-También puede abrir el ejecutable con doble clic desde Finder o el Explorador de archivos. Se abre una ventana vertical (formato 9:16, como un video de teléfono) y la animación comienza de inmediato. La ventana se puede agrandar; la imagen mantiene su proporción y se añaden franjas negras si hace falta.
+También puede abrir el ejecutable con doble clic desde Finder o el Explorador de archivos. Se abre una ventana vertical (formato 9:16, como un video de teléfono) con la pantalla de selección de personaje. La ventana se puede agrandar; la imagen mantiene su proporción y se añaden franjas negras si hace falta.
+
+Junto al ejecutable debe estar la carpeta `assets`, que contiene los modelos 3D (`.obj`). La compilación la copia allí sola. Si mueve el ejecutable a otro lugar, mueva también esa carpeta, o indique dónde está con `--assets CARPETA`.
+
+### Elegir el personaje
+
+![Pantalla de selección: Brinco y Voltio](img/seleccion_personajes.jpg)
+
+Hay dos personajes: **Brinco**, un coquí con pañuelo, y **Voltio**, un robot con antena. Al abrir el programa, la cámara gira alrededor del personaje seleccionado.
+
+| Tecla | Acción |
+| --- | --- |
+| Flecha izquierda o A | Personaje anterior |
+| Flecha derecha o D | Personaje siguiente |
+| Enter o Espacio | Comenzar la animación con ese personaje |
+| E (durante la animación) | Volver a la pantalla de selección |
+
+Para saltar la pantalla de selección, abra el programa con `--personaje brinco` o `--personaje voltio`.
 
 ## 3. La pantalla
 
@@ -22,7 +39,7 @@ También puede abrir el ejecutable con doble clic desde Finder o el Explorador d
 | Elemento | Dónde está | Qué muestra |
 | --- | --- | --- |
 | Panel de rendimiento | Arriba a la izquierda | Cuadros por segundo reales y el límite (30), tiempo de render por cuadro, hilos en uso, objetos y triángulos dibujados, y el tiempo de cada etapa con una barra |
-| Barra de tiempo | Abajo | Avance de la animación (0 a 21 segundos) y velocidad de reproducción |
+| Barra de tiempo | Abajo | Personaje, avance de la animación (0 a 21 segundos) y velocidad de reproducción |
 | Letrero PAUSA | Centro superior | Aparece cuando la animación está detenida, con un recordatorio de los controles de cámara |
 | Nombre de la vista | Arriba a la derecha | Aparece cuando hay una vista de depuración activa |
 
@@ -36,6 +53,7 @@ El panel se oculta y se muestra con la tecla Tab.
 | --- | --- |
 | Espacio | Pausar o continuar |
 | R | Reiniciar la animación desde el principio |
+| E | Volver a la pantalla de selección de personaje |
 | N | Avanzar un solo cuadro (solo en pausa) |
 | - (guion) | Reproducir más lento: 1x, 0.5x, 0.25x |
 | = (igual) | Reproducir más rápido: hasta 2x |
@@ -116,25 +134,91 @@ Esto crea la carpeta `cuadros` con 630 imágenes (`cuadro_00000.bmp` a `cuadro_0
 ffmpeg -framerate 30 -start_number 0 -i "cuadros/cuadro_%05d.bmp" -c:v libx264 -pix_fmt yuv420p -r 30 brinco.mp4
 ```
 
-Para exportar solo una parte, use `--from` y `--to` con los segundos de inicio y fin, por ejemplo `--export cuadros --from 4 --to 14`. Las 630 imágenes ocupan cerca de 1 GB; puede borrar la carpeta después de crear el video.
+Para exportar la animación de Voltio, añada `--personaje voltio`. Para exportar solo una parte, use `--from` y `--to` con los segundos de inicio y fin, por ejemplo `--export cuadros --from 4 --to 14`. Las 630 imágenes ocupan cerca de 1 GB; puede borrar la carpeta después de crear el video.
 
-## 7. Opciones al abrir el programa
+## 7. Ejecutar con Docker
+
+Docker permite usar Brinco sin instalar un compilador ni SDL2: la imagen ya trae el programa compilado, los modelos y ffmpeg. Es la forma más fácil de crear el video o medir el rendimiento. Para ver la animación en ventana, el ejecutable normal (secciones 2 a 5) sigue siendo lo más cómodo en Windows y macOS.
+
+### 7.1 Requisitos
+
+- Docker Desktop (Windows 11 o macOS) o Docker Engine con el complemento Compose (Linux). Compruebe que funciona con `docker compose version`.
+- La carpeta del proyecto (con `Dockerfile` y `docker-compose.yml`).
+
+### 7.2 Crear la imagen (una sola vez)
+
+Desde la carpeta del proyecto:
+
+```bash
+docker compose build
+```
+
+Esto compila Brinco dentro de un contenedor de Ubuntu 24.04 y crea la imagen `brinco:1.1`. La primera vez tarda unos minutos porque descarga Ubuntu; las siguientes es casi inmediato. Repítalo solo si cambia el código o los modelos.
+
+### 7.3 Usar la imagen
+
+Todos los resultados aparecen en la carpeta `salida` del proyecto, que se crea sola.
+
+| Quiero... | Comando | Resultado |
+| --- | --- | --- |
+| El video con Brinco | `docker compose run --rm video` | `salida/brinco_brinco.mp4` (21 s, 30 FPS, 540 x 960) |
+| El video con Voltio | `docker compose run --rm -e PERSONAJE=voltio video` | `salida/brinco_voltio.mp4` |
+| El perfil de rendimiento | `docker compose run --rm benchmark` | Tabla en la terminal y `salida/benchmark.csv` |
+| Los 630 cuadros sueltos | `docker compose run --rm cuadros` | `salida/cuadros/cuadro_00000.bmp` a `cuadro_00629.bmp` |
+| Solo una parte del video | `docker compose run --rm video --from 4 --to 14` | Video de los segundos 4 a 14 |
+| Cualquier otra opción | `docker compose run --rm benchmark --help` para verlas y luego, por ejemplo, `docker compose run --rm benchmark --benchmark --threads 2` | Lo que haga esa opción |
+
+`--rm` borra el contenedor al terminar; la imagen y la carpeta `salida` se quedan. El video tarda menos de 20 segundos en una computadora de 4 núcleos.
+
+En Linux, los archivos de `salida` pertenecen al usuario `root`. Si quiere que sean suyos, añada `--user "$(id -u):$(id -g)"` después de `run`.
+
+### 7.4 Ventana interactiva desde Docker (opcional)
+
+El contenedor puede abrir la ventana si el sistema tiene un servidor X. La pantalla de selección, la pausa y la cámara funcionan igual. Como la imagen no usa la tarjeta de video, SDL2 dibuja en modo de software.
+
+| Sistema | Pasos |
+| --- | --- |
+| Linux | `xhost +local:docker` y luego `docker compose --profile ventana run --rm ventana` |
+| Windows 11 (WSL 2) | Abra una terminal de Ubuntu en WSL (WSLg ya trae servidor X), entre a la carpeta del proyecto y ejecute `docker compose --profile ventana run --rm ventana` |
+| macOS | Instale XQuartz, active en sus preferencias "Permitir conexiones de clientes de red", reinicie XQuartz, ejecute `xhost +localhost` y luego `docker compose --profile ventana run --rm ventana` |
+
+Para empezar directamente con un personaje: `docker compose --profile ventana run --rm ventana --personaje voltio`.
+
+### 7.5 Sin Docker Compose
+
+Los mismos pasos con `docker` solo:
+
+```bash
+docker build -t brinco:1.1 .
+docker run --rm -v "$PWD/salida:/salida" brinco:1.1 video
+docker run --rm -v "$PWD/salida:/salida" -e PERSONAJE=voltio brinco:1.1 video
+docker run --rm -v "$PWD/salida:/salida" brinco:1.1 --benchmark --csv /salida/benchmark.csv
+```
+
+En PowerShell de Windows, cambie `$PWD/salida` por `${PWD}/salida`.
+
+## 8. Opciones al abrir el programa
 
 | Opción | Efecto |
 | --- | --- |
+| `--personaje NOMBRE` | `brinco` o `voltio`; abre la animación directamente con ese personaje |
+| `--assets CARPETA` | Indica dónde están los modelos `.obj` si el programa no los encuentra solo |
 | `--paused` | Abre la ventana con la animación en pausa |
 | `--no-hud` | Abre la ventana sin el panel de rendimiento |
 | `--threads N` | Usa N hilos en lugar de todos los disponibles |
 | `--width N --height N` | Cambia la resolución de la imagen (por defecto 540 por 960) |
 | `--help` | Muestra todas las opciones |
 
-## 8. Problemas frecuentes
+## 9. Problemas frecuentes
 
 | Problema | Solución |
 | --- | --- |
 | La animación se ve lenta o entrecortada | Verifique en el panel que FPS marque cerca de 30. Si es menor, confirme que el programa se compiló en modo Release (vea el manual del administrador), cierre otras aplicaciones o baje la resolución, por ejemplo `--width 405 --height 720` |
 | Las flechas no mueven la cámara | La cámara solo se mueve en pausa. Presione Espacio primero |
 | La ventana no cabe en la pantalla | Arrastre el borde para achicarla o presione F para pantalla completa |
-| No aparece el panel de rendimiento | Presione Tab |
+| No aparece el panel de rendimiento | Presione Tab (en la pantalla de selección no se muestra) |
+| "No se encontro la carpeta 'assets'" | El programa no encuentra los modelos. Ponga la carpeta `assets` junto al ejecutable o ábralo con `--assets RUTA/assets` |
+| Docker: "Cannot connect to the Docker daemon" | Abra Docker Desktop y espere a que diga que está en ejecución |
+| Docker: la ventana no abre ("No se pudo iniciar SDL") | Falta el servidor X o el permiso. Revise la sección 7.4; para el video y el benchmark no hace falta ventana |
 | La tecla N no hace nada | Solo funciona en pausa |
 | No encuentro la captura de pantalla | Se guarda en la carpeta desde la que se abrió el programa. Si lo abrió con doble clic en macOS, suele ser su carpeta personal |
