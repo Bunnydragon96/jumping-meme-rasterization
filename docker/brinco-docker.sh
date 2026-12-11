@@ -32,7 +32,7 @@ case "$modo" in
     pids="$pids $!"
     websockify --web /usr/share/novnc "$puerto" localhost:5900 >/dev/null 2>&1 &
     pids="$pids $!"
-    echo "Brinco listo. Abra http://localhost:${BRINCO_PUERTO_PUBLICO:-$puerto} en el navegador."
+    echo "Brinco listo: abre la experiencia interactiva en http://localhost:${BRINCO_PUERTO_PUBLICO:-$puerto}"
     echo "Esc cierra el programa y el contenedor; Ctrl+C aqui tambien."
     brinco "$@" || true
     kill $pids 2>/dev/null || true

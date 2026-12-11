@@ -37,17 +37,42 @@ cmake --build build --config Release
 .\build\Release\brinco.exe
 ```
 
-Con Docker Compose, sin instalar compilador ni SDL2. Necesita Docker Desktop (Windows 11 o macOS) o Docker Engine con el complemento Compose (Linux); `docker compose version` comprueba que está instalado. Desde la carpeta del proyecto:
+### Ver el programa en el navegador con Docker
+
+No hace falta compilador, SDL2 ni servidor X: el programa corre dentro de un contenedor y usted lo maneja desde el navegador.
+
+1. Instale Docker Desktop (Windows 11 o macOS) o Docker Engine con Compose (Linux), **ábralo** y espere a que diga que está en ejecución.
+2. Abra una terminal **dentro de la carpeta del proyecto** (la que contiene `docker-compose.yml`). En Windows: en el Explorador de archivos entre a la carpeta, haga clic derecho en un espacio vacío y elija "Abrir en Terminal".
+3. Cree la imagen. Se hace una sola vez y tarda unos minutos la primera vez porque descarga Ubuntu 24.04:
+
+   ```bash
+   docker compose build
+   ```
+
+4. Arranque el programa y **deje esa terminal abierta**:
+
+   ```bash
+   docker compose up
+   ```
+
+   Cuando la terminal muestre este mensaje, siga al paso 5:
+
+   ```text
+   Brinco listo: abre la experiencia interactiva en http://localhost:6080
+   ```
+5. Abra su navegador (Chrome, Edge, Firefox o Safari) y escriba en la barra de direcciones <http://localhost:6080>. Aparece la pantalla "Elige tu personaje".
+6. Haga clic una vez sobre la imagen, para que reciba el teclado, y use las teclas de la tabla de abajo: flechas y Enter para elegir, Espacio para pausar.
+7. Para cerrar, presione Esc en el programa o Ctrl+C en la terminal.
+
+Si <http://localhost:6080> no abre, revise que Docker Desktop esté en ejecución y que la terminal ya haya mostrado `Brinco listo: abre la experiencia interactiva en http://localhost:6080`. Si el puerto 6080 está ocupado, use otro: `$env:PUERTO=8080; docker compose up` en PowerShell, o `PUERTO=8080 docker compose up` en macOS y Linux, y abra `http://localhost:8080`.
+
+Otras cosas que se pueden hacer con el mismo `docker compose` (los resultados quedan en la carpeta `salida/`, que se crea sola):
 
 ```bash
-docker compose build                                 # una sola vez: crea la imagen brinco:1.1
-docker compose up                                    # abre el programa; luego abra http://localhost:6080
 docker compose run --rm video                        # video de Brinco en salida/brinco_brinco.mp4
 docker compose run --rm -e PERSONAJE=voltio video    # video de Voltio en salida/brinco_voltio.mp4
 docker compose run --rm benchmark                    # perfil de rendimiento en salida/benchmark.csv
 ```
-
-La primera vez, `docker compose build` tarda unos minutos porque descarga Ubuntu 24.04. `docker compose up` corre el programa dentro del contenedor, en una pantalla virtual, y lo muestra en el navegador: abra <http://localhost:6080> y use las mismas teclas de la tabla de abajo (haga clic en la imagen primero para que reciba el teclado). Esc o Ctrl+C en la terminal cierran el programa. No hace falta instalar un servidor X. Los resultados del video y del perfil quedan en la carpeta `salida/`, que se crea sola.
 
 Los pasos detallados de instalación están en el [manual del administrador](docs/MANUAL_ADMINISTRADOR.md) y los de Docker en el [manual del usuario](docs/MANUAL_USUARIO.md#7-ejecutar-con-docker).
 

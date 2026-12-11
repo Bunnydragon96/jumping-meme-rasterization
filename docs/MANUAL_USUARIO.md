@@ -161,7 +161,7 @@ Esto compila Brinco dentro de un contenedor de Ubuntu 24.04 y crea la imagen `br
 docker compose up
 ```
 
-Cuando la terminal muestre "Brinco listo", abra <http://localhost:6080> en el navegador. Aparece la pantalla de selección de personaje; haga clic una vez sobre la imagen para que reciba el teclado y use las teclas de la sección 4 (flechas y Enter para elegir, Espacio para pausar, flechas, A, D, W, S, Z y X para mover la cámara en pausa, F para llenar la pantalla virtual). Para cerrar, presione Esc en el programa o Ctrl+C en la terminal.
+Cuando la terminal muestre `Brinco listo: abre la experiencia interactiva en http://localhost:6080`, abra esa dirección en el navegador. Aparece la pantalla de selección de personaje; haga clic una vez sobre la imagen para que reciba el teclado y use las teclas de la sección 4 (flechas y Enter para elegir, Espacio para pausar, flechas, A, D, W, S, Z y X para mover la cámara en pausa, F para llenar la pantalla virtual). Para cerrar, presione Esc en el programa o Ctrl+C en la terminal.
 
 Cómo funciona: dentro del contenedor, el programa dibuja en una pantalla virtual (Xvfb); x11vnc la comparte y noVNC la muestra en una página web. Por eso no hace falta instalar un servidor X en Windows ni en macOS. El programa calcula la animación a 30 FPS dentro del contenedor, pero la imagen llega al navegador por VNC, que comprime y puede saltar cuadros; para ver la fluidez real use el ejecutable normal o el video.
 
@@ -232,7 +232,7 @@ En PowerShell de Windows, cambie `$PWD/salida` por `${PWD}/salida`.
 | "No se encontro la carpeta 'assets'" | El programa no encuentra los modelos. Ponga la carpeta `assets` junto al ejecutable o ábralo con `--assets RUTA/assets` |
 | Docker: "Cannot connect to the Docker daemon" | Abra Docker Desktop y espere a que diga que está en ejecución |
 | Docker: `ventana-x11` no abre ("No se pudo iniciar SDL") | Falta el servidor X o el permiso. Revise la sección 7.5, o use `docker compose up` y el navegador (sección 7.3), que no necesita servidor X |
-| Docker: <http://localhost:6080> no responde | Espere a que la terminal muestre "Brinco listo". Si el puerto 6080 está ocupado, `docker compose up` falla al arrancar: use otro puerto con la variable `PUERTO` (sección 7.3) |
+| Docker: <http://localhost:6080> no responde | Espere a que la terminal muestre "Brinco listo: abre la experiencia interactiva en http://localhost:6080". Si el puerto 6080 está ocupado, `docker compose up` falla al arrancar: use otro puerto con la variable `PUERTO` (sección 7.3) |
 | Docker: el navegador muestra la imagen pero las teclas no hacen nada | Haga clic una vez sobre la imagen para darle el foco |
 | La tecla N no hace nada | Solo funciona en pausa |
 | No encuentro la captura de pantalla | Se guarda en la carpeta desde la que se abrió el programa. Si lo abrió con doble clic en macOS, suele ser su carpeta personal |
